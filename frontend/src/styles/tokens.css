@@ -63,3 +63,25 @@
   /* Scene backdrop */
   --area-scene-void: #140c07;
 }
+
+:root[data-theme='dark'] {
+  --area-bg-soft: #140e0a;
+  --area-bg: #1c140e;
+  --area-bg-white: #231912;
+  --area-bg-beige: #2f2219;
+  --area-bg-dark-cream: #3b2b20;
+
+  --area-text-primary: #F7F1E8;
+  --area-text-secondary: #E9DCCB;
+  --area-text-medium: #CBB8A2;
+  --area-text-muted: #A18A73;
+
+  --area-border: #3d2d22;
+  --area-border-soft: #2e2118;
+  --area-border-dark: #543e30;
+  --area-border-accent: #8b674c;
+
+  --area-amber-dark: #E9A14B;
+  --area-sage-pale: #26331e;
+  --area-sage-dark: #A8C790;
+}

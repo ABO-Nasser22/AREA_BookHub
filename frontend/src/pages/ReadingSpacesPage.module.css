@@ -1,0 +1,195 @@
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 104px 16px 32px;
+}
+
+@media (min-width: 640px) {
+  .page {
+    padding: 112px 24px 40px;
+  }
+}
+
+.header {
+  max-width: 680px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.subtitle {
+  margin-top: 8px;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--area-text-medium);
+}
+
+.grid {
+  margin-top: 32px;
+  display: grid;
+  gap: 24px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px;
+  border-radius: 22px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  box-shadow: 0 2px 10px rgba(59, 36, 24, 0.04);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  border-color: var(--area-amber);
+  box-shadow: 0 12px 26px rgba(59, 36, 24, 0.08);
+}
+
+.cardBanner {
+  border-radius: 16px;
+  padding: 18px 20px;
+  color: var(--area-bg-white);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 132px;
+}
+
+.bannerTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.districtBadge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(252, 249, 244, 0.2);
+  border: 1px solid rgba(252, 249, 244, 0.28);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.bannerIcon {
+  color: var(--area-amber-pale);
+}
+
+.bannerBottom {
+  margin-top: 16px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cardTitle {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.bannerPrice {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--area-amber-pale);
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.bannerPrice span {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 400;
+  color: rgba(252, 249, 244, 0.8);
+}
+
+.metaList {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.metaItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.875rem;
+  color: var(--area-text-medium);
+}
+
+.metaIcon {
+  color: var(--area-amber-dark);
+  flex-shrink: 0;
+}
+
+.amenities {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.amenityTag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--area-bg-soft);
+  border: 1px solid var(--area-border);
+  color: var(--area-text-secondary);
+  font-size: 0.75rem;
+}
+
+.cardFooter {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--area-border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.seatingSummary {
+  font-size: 0.78rem;
+  color: var(--area-text-muted);
+}
+
+.bookBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 24px;
+  border: none;
+  border-radius: 999px;
+  background: var(--area-gradient-amber);
+  color: var(--area-text-inverse);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.bookBtn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}

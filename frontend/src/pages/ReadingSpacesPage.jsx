@@ -1,0 +1,92 @@
+import { useState } from 'react';
+import { Clock, LampDesk, MapPin, Users } from 'lucide-react';
+import BookingModal from '../components/BookingModal';
+import { READING_SPACES } from '../data/catalog';
+import styles from './ReadingSpacesPage.module.css';
+
+export default function ReadingSpacesPage() {
+  const [bookingTarget, setBookingTarget] = useState(null);
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <h1 className={styles.title}>Reading Spaces</h1>
+        <p className={styles.subtitle}>
+          Choose a neighborhood library or reading hub below. Opening hours,
+          seating capacity, and hourly rates vary by location.
+        </p>
+      </div>
+
+      <div className={styles.grid}>
+        {READING_SPACES.map((space) => (
+          <article key={space.id} className={styles.card}>
+            <div>
+              {/* Architectural Header Visual */}
+              <div
+                className={styles.cardBanner}
+                style={{
+                  background: `linear-gradient(135deg, ${space.accentColor} 0%, #3B2418 100%)`,
+                }}
+              >
+                <div className={styles.bannerTop}>
+                  <span className={styles.districtBadge}>{space.district}</span>
+                  <LampDesk size={20} className={styles.bannerIcon} aria-hidden="true" />
+                </div>
+                <div className={styles.bannerBottom}>
+                  <h2 className={styles.cardTitle}>{space.name}</h2>
+                  <p className={styles.bannerPrice}>
+                    From ${space.hourlyPrice}/hr <span>per reader</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className={styles.metaList}>
+                <p className={styles.metaItem}>
+                  <MapPin size={16} className={styles.metaIcon} />
+                  <span>{space.address}</span>
+                </p>
+                <p className={styles.metaItem}>
+                  <Clock size={16} className={styles.metaIcon} />
+                  <span>{space.openingHours}</span>
+                </p>
+                <p className={styles.metaItem}>
+                  <Users size={16} className={styles.metaIcon} />
+                  <span>
+                    Up to {space.capacity} readers · {space.spots.length} seating
+                    types
+                  </span>
+                </p>
+              </div>
+
+              <div className={styles.amenities}>
+                {space.amenities.map((amenity) => (
+                  <span key={amenity} className={styles.amenityTag}>
+                    {amenity}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className={styles.cardFooter}>
+              <span className={styles.seatingSummary}>
+                {space.spots.map((s) => s.name).join(' · ')}
+              </span>
+              <button
+                type="button"
+                onClick={() => setBookingTarget(space)}
+                className={styles.bookBtn}
+              >
+                Book
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <BookingModal
+        location={bookingTarget}
+        onClose={() => setBookingTarget(null)}
+      />
+    </div>
+  );
+}

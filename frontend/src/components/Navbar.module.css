@@ -1,0 +1,338 @@
+.header {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 40;
+  transition: background-color 0.28s ease, border-color 0.28s ease, color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.headerTransparent {
+  background: transparent;
+  color: var(--area-bg-white);
+  border-bottom: 1px solid transparent;
+}
+
+.headerSolid {
+  background: color-mix(in srgb, var(--area-bg-soft) 94%, transparent);
+  backdrop-filter: blur(12px);
+  color: var(--area-text-primary);
+  border-bottom: 1px solid var(--area-border);
+  box-shadow: 0 2px 14px rgba(59, 36, 24, 0.08);
+}
+
+.inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  height: 72px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .inner {
+    padding: 0 24px;
+  }
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+  flex-shrink: 0;
+}
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1px solid rgba(220, 203, 181, 0.6);
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brandName {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.brandTagline {
+  font-size: 0.6875rem;
+  color: var(--area-text-medium);
+}
+
+.brandTaglineLight {
+  color: rgba(252, 249, 244, 0.82);
+}
+
+.desktopNav {
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (min-width: 1024px) {
+  .desktopNav {
+    display: flex;
+  }
+}
+
+.navLink {
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: 999px;
+  color: var(--area-text-secondary);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.navLink:hover {
+  background: var(--area-bg-beige);
+  color: var(--area-text-primary);
+}
+
+.navLinkActive {
+  background: var(--area-bg-beige);
+  color: var(--area-text-primary);
+  font-weight: 600;
+}
+
+.navLinkLight {
+  color: rgba(252, 249, 244, 0.9);
+}
+
+.navLinkLight:hover {
+  background: rgba(252, 249, 244, 0.16);
+  color: var(--area-bg-white);
+}
+
+.navLinkLightActive {
+  background: rgba(252, 249, 244, 0.22);
+  color: var(--area-bg-white);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iconBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.iconBtn:hover,
+.iconBtnActive {
+  background: var(--area-bg-beige);
+  border-color: var(--area-border-accent);
+}
+
+.iconBtnLight {
+  background: rgba(252, 249, 244, 0.14);
+  border-color: rgba(252, 249, 244, 0.34);
+  color: var(--area-bg-white);
+}
+
+.iconBtnLight:hover {
+  background: rgba(252, 249, 244, 0.24);
+}
+
+.badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--area-amber-light);
+  color: var(--area-brown-dark);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+.accountBtn {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+@media (min-width: 1024px) {
+  .accountBtn {
+    display: inline-flex;
+  }
+}
+
+.desktopOnlyFlex {
+  display: none !important;
+}
+
+@media (min-width: 1024px) {
+  .desktopOnlyFlex {
+    display: inline-flex !important;
+  }
+}
+
+.accountBtn:hover,
+.accountBtnActive {
+  background: var(--area-bg-beige);
+  border-color: var(--area-border-accent);
+}
+
+.accountBtnLight {
+  background: rgba(252, 249, 244, 0.14);
+  border-color: rgba(252, 249, 244, 0.34);
+  color: var(--area-bg-white);
+}
+
+.accountBtnLight:hover {
+  background: rgba(252, 249, 244, 0.24);
+}
+
+.signUpBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  background: var(--area-gradient-amber);
+  color: #FCF9F4;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(155, 91, 18, 0.28);
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+@media (min-width: 640px) {
+  .signUpBtn {
+    height: 40px;
+    padding: 0 18px;
+    font-size: 0.875rem;
+  }
+}
+
+.signUpBtn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.menuToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  cursor: pointer;
+}
+
+@media (min-width: 1024px) {
+  .menuToggle {
+    display: none;
+  }
+}
+
+.mobileDrawer {
+  background: var(--area-bg-white);
+  border-top: 1px solid var(--area-border);
+  border-bottom: 1px solid var(--area-border);
+  padding: 16px;
+  box-shadow: 0 12px 24px rgba(59, 36, 24, 0.1);
+}
+
+@media (min-width: 1024px) {
+  .mobileDrawer {
+    display: none;
+  }
+}
+
+.mobileNav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mobileLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  border-radius: 12px;
+  text-decoration: none;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--area-text-primary);
+}
+
+.mobileLink:hover,
+.mobileLinkActive {
+  background: var(--area-bg-beige);
+  font-weight: 600;
+}
+
+.mobileBadge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--area-amber-light);
+  color: var(--area-brown-dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.mobileSignUp {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--area-gradient-amber);
+  color: var(--area-bg-white);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}

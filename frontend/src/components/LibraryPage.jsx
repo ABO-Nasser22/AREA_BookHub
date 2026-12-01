@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import libraryStudyImg from '../assets/library_study.png';
 import { computeSceneRect } from '../utils/sceneGeometry';
 import AuthenticationPanel from './AuthenticationPanel';
@@ -11,9 +12,20 @@ import styles from './LibraryPage.module.css';
  * photograph, localized lamplight layers, physical pull cord, and AREA
  * authentication panel.
  */
-export default function LibraryPage() {
-  const [lit, setLit] = useState(false);
-  const [mode, setMode] = useState('signin');
+export default function LibraryPage({
+  initialMode = 'signin',
+  initialLit = false,
+  onBack,
+}) {
+  const [lit, setLit] = useState(initialLit);
+  const [mode, setMode] = useState(initialMode);
+
+  useEffect(() => {
+    setMode(initialMode);
+    if (initialLit) {
+      setLit(true);
+    }
+  }, [initialMode, initialLit]);
   const [sceneRect, setSceneRect] = useState(() =>
     typeof window !== 'undefined'
       ? computeSceneRect(window.innerWidth, window.innerHeight)
@@ -36,6 +48,16 @@ export default function LibraryPage() {
 
   return (
     <main className={styles.page}>
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className={styles.backToAreaBtn}
+        >
+          <ArrowLeft size={15} />
+          <span>Back to AREA</span>
+        </button>
+      )}
       <div className={styles.sceneBackdrop}>
         {sceneRect && (
           <div

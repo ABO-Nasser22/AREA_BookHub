@@ -7,6 +7,32 @@
   background-color: #0b0604;
 }
 
+.backToAreaBtn {
+  position: fixed;
+  top: 18px;
+  left: 18px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(252, 249, 244, 0.28);
+  background: rgba(20, 12, 7, 0.72);
+  backdrop-filter: blur(8px);
+  color: var(--area-bg-white);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.backToAreaBtn:hover {
+  background: rgba(59, 36, 24, 0.9);
+  border-color: var(--area-amber-light);
+}
+
 .sceneBackdrop {
   position: fixed;
   inset: 0;

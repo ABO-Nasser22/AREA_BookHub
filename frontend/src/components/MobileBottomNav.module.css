@@ -1,0 +1,80 @@
+.bottomNav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 45;
+  background: var(--area-bg-white);
+  border-top: 1px solid var(--area-border);
+  box-shadow: 0 -6px 22px rgba(20, 12, 7, 0.1);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+@media (min-width: 1024px) {
+  .bottomNav {
+    display: none;
+  }
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  max-width: 640px;
+  margin: 0 auto;
+  height: 62px;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-decoration: none;
+  color: var(--area-text-muted);
+  font-size: 0.65rem;
+  font-weight: 500;
+  min-width: 0;
+  padding: 6px 2px;
+  transition: color 0.16s ease;
+}
+
+.item:hover {
+  color: var(--area-text-primary);
+}
+
+.itemActive {
+  color: var(--area-amber-dark);
+  font-weight: 700;
+}
+
+.iconWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.badge {
+  position: absolute;
+  top: -5px;
+  right: -8px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--area-amber-light);
+  color: var(--area-brown-dark);
+  font-size: 0.625rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
