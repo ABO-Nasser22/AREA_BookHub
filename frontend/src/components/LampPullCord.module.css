@@ -1,0 +1,57 @@
+.svgOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.touchHandle {
+  position: absolute;
+  z-index: 5;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.touchHandle:focus-visible {
+  outline: 2px solid var(--area-amber-light);
+  outline-offset: 2px;
+}
+
+.pullHint {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--area-amber-pale);
+  text-shadow: 0 1px 6px rgba(20, 12, 7, 0.85);
+  transition: opacity 500ms ease, color 600ms ease;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.pullHintUnlit {
+  color: var(--area-amber-light);
+}
+
+.hintBob {
+  display: inline-block;
+  animation: hintBob 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hintBob {
+    animation: none;
+  }
+}

@@ -1,0 +1,65 @@
+:root {
+  /* Amber shades — primary actions, CTA buttons, highlights, lamp accents */
+  --area-amber-dark: #9B5B12;
+  --area-amber-hover: #B86C17;
+  --area-amber: #D5851F;
+  --area-amber-light: #E9A14B;
+  --area-amber-pale: #F6D1A2;
+
+  /* Sage shades — secondary elements, subtle decorations, supporting UI */
+  --area-sage-dark: #526B40;
+  --area-sage-hover: #6F8F56;
+  --area-sage: #87A96B;
+  --area-sage-light: #A8BF8D;
+  --area-sage-pale: #DCE7CE;
+
+  /* Brown shades — headings, text, form labels, details, dark accents */
+  --area-brown-dark: #3B2418;
+  --area-brown: #5A3E2B;
+  --area-brown-medium: #795640;
+  --area-brown-light: #A17A5C;
+  --area-brown-pale: #D9B99A;
+
+  /* Background surfaces — cream & beige UI panels */
+  --area-bg-dark-cream: #DCCBB5;
+  --area-bg-beige: #E9DCCB;
+  --area-bg: #F2E8DA;
+  --area-bg-soft: #F7F1E8;
+  --area-bg-white: #FCF9F4;
+
+  /* Text semantic tokens */
+  --area-text-primary: #3B2418;
+  --area-text-secondary: #5A3E2B;
+  --area-text-medium: #795640;
+  --area-text-muted: #A17A5C;
+  --area-text-inverse: #FCF9F4;
+
+  /* Baby Blue — special accents used sparingly */
+  --area-blue-dark: #4D91DB;
+  --area-blue-medium: #6BADED;
+  --area-blue: #8EC5FF;
+  --area-blue-light: #B6DCFF;
+  --area-blue-pale: #E3F3FF;
+
+  /* Border colors */
+  --area-border-dark: #DCCBB5;
+  --area-border: #E9DCCB;
+  --area-border-soft: #F2E8DA;
+  --area-border-accent: #A17A5C;
+
+  /* Official AREA Gradients */
+  --area-gradient-sage: linear-gradient(135deg, #526B40 0%, #DCE7CE 100%);
+  --area-gradient-brown: linear-gradient(135deg, #3B2418 0%, #D9B99A 100%);
+  --area-gradient-amber: linear-gradient(180deg, #E9A14B 0%, #D5851F 55%, #B86C17 100%);
+  --area-gradient-amber-soft: linear-gradient(135deg, #B86C17 0%, #F6D1A2 100%);
+  --area-gradient-cream: linear-gradient(160deg, #FCF9F4 0%, #F2E8DA 60%, #DCCBB5 100%);
+  --area-gradient-blue: linear-gradient(135deg, #4D91DB 0%, #E3F3FF 100%);
+  --area-gradient-signature: linear-gradient(90deg, #87A96B 0%, #D5851F 100%);
+
+  /* Typography */
+  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Scene backdrop */
+  --area-scene-void: #140c07;
+}
