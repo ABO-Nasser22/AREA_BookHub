@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BookMarked, BookOpen, Search, ShoppingBag, Tag, X } from 'lucide-react';
+import { Bookmark, BookMarked, BookOpen, Search, ShoppingBag, Tag, X } from 'lucide-react';
 import { useArea } from '../context/AreaContext';
+import { useAuth } from '../context/AuthContext';
 import { Link, useRouter } from '../context/RouterContext';
 import { BOOK_CATEGORIES, BOOKS } from '../data/catalog';
 import styles from './BooksPage.module.css';
@@ -28,7 +29,8 @@ function formatReadableDate(date) {
 
 export default function BooksPage() {
   const { searchParams, navigate } = useRouter();
-  const { addToCart, notify } = useArea();
+  const { addToCart, notify, savedBookIds, toggleSavedBook } = useArea();
+  const { isAuthenticated, wishlist, addToWishlist, removeFromWishlist } = useAuth();
 
   const tabParam = searchParams.get('tab');
   const initialTab =
@@ -117,6 +119,34 @@ export default function BooksPage() {
     setBorrowBook(null);
   };
 
+  const isBookSaved = (bookId) => {
+    if (isAuthenticated) {
+      return wishlist.some((item) => item.id === bookId);
+    }
+    return savedBookIds.includes(bookId);
+  };
+
+  const handleToggleSave = async (book) => {
+    if (isAuthenticated) {
+      const alreadySaved = wishlist.some((item) => item.id === book.id);
+      if (alreadySaved) {
+        await removeFromWishlist(book.id);
+        notify(`Removed "${book.title}" from saved books`);
+      } else {
+        await addToWishlist(book);
+        notify(`Saved "${book.title}" to your reading list`);
+      }
+      return;
+    }
+    const alreadySaved = savedBookIds.includes(book.id);
+    toggleSavedBook(book.id);
+    notify(
+      alreadySaved
+        ? `Removed "${book.title}" from saved books`
+        : `Saved "${book.title}" to your reading list`
+    );
+  };
+
   const todayStr = formatDateInput(new Date());
 
   return (
@@ -202,7 +232,10 @@ export default function BooksPage() {
         </div>
       ) : (
         <div className={styles.grid}>
-          {filteredBooks.map((book) => (
+          {filteredBooks.map((book) => {
+            const availableOnline = book.modes.includes('read');
+            const saved = isBookSaved(book.id);
+            return (
             <article key={book.id} className={styles.card}>
               <div>
                 {/* Editorial Book Cover */}
@@ -214,6 +247,18 @@ export default function BooksPage() {
                   }}
                 >
                   <div className={styles.coverSpine} aria-hidden="true" />
+                  {availableOnline && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSave(book)}
+                      aria-pressed={saved}
+                      aria-label={saved ? `Remove ${book.title} from saved books` : `Save ${book.title} for online reading`}
+                      title={saved ? 'Saved to reading list' : 'Save book'}
+                      className={`${styles.saveCoverBtn} ${saved ? styles.saveCoverBtnActive : ''}`}
+                    >
+                      <Bookmark size={15} fill={saved ? 'currentColor' : 'none'} />
+                    </button>
+                  )}
                   <div className={styles.coverContent}>
                     <span className={styles.coverTag}>{book.category}</span>
                     <p className={styles.coverTitle}>{book.title}</p>
@@ -243,15 +288,27 @@ export default function BooksPage() {
               <div className={styles.cardFooter}>
                 {mode === 'read' && (
                   <>
-                    <span className={styles.statusAvailable}>Available now</span>
-                    <button
-                      type="button"
-                      onClick={() => setReaderBook(book)}
-                      className={styles.actionBtn}
-                    >
-                      <BookOpen size={14} />
-                      <span>Read Now</span>
-                    </button>
+                    <span className={styles.statusAvailable}>Available online</span>
+                    <div className={styles.footerActions}>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSave(book)}
+                        aria-pressed={saved}
+                        aria-label={saved ? `Unsave ${book.title}` : `Save ${book.title}`}
+                        className={`${styles.saveIconBtn} ${saved ? styles.saveIconBtnActive : ''}`}
+                      >
+                        <Bookmark size={15} fill={saved ? 'currentColor' : 'none'} />
+                        <span>{saved ? 'Saved' : 'Save'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReaderBook(book)}
+                        className={styles.actionBtn}
+                      >
+                        <BookOpen size={14} />
+                        <span>Read Now</span>
+                      </button>
+                    </div>
                   </>
                 )}
 
@@ -288,7 +345,8 @@ export default function BooksPage() {
                 )}
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
 

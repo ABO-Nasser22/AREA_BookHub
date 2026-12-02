@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   CreditCard,
   Info,
+  Palette,
   Plus,
   Sparkles,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import ReaderCard from '../components/account/ReaderCard';
 import WishlistCard from '../components/account/WishlistCard';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
+import { useHobby } from '../context/HobbyContext';
 import { Link, useRouter } from '../context/RouterContext';
 import secondaryStyles from './SecondaryPages.module.css';
 import styles from './AccountPages.module.css';
@@ -265,6 +267,7 @@ export function AccountOverviewPage() {
     removeFromWishlist,
     loadSampleActivity,
   } = useAuth();
+  const { registrations, joinedClubIds, tableBookings } = useHobby();
   const { notify } = useArea();
   const [orderTab, setOrderTab] = useState('orders');
 
@@ -398,7 +401,62 @@ export function AccountOverviewPage() {
         )}
       </section>
 
-      {/* Row 3: Book Orders & Lendings with tabs */}
+      {/* Row 3: Hobby Hub Registrations */}
+      <section className={styles.sectionCard} aria-label="Hobby Hub registrations">
+        <div className={styles.sectionHeader}>
+          <div>
+            <h2 className={styles.sectionTitle}>
+              <Palette size={19} aria-hidden="true" />
+              <span>Hobby Hub Registrations</span>
+            </h2>
+            <p className={styles.sectionSub}>
+              Workshops, neighborhood clubs, and studio table bookings.
+            </p>
+          </div>
+          <div className={styles.sectionActions}>
+            <Link to="/account/workshops" className={styles.textLink}>
+              My Workshops ({registrations.filter((r) => r.status !== 'Cancelled').length})
+            </Link>
+            <Link to="/hobby-hub" className={styles.secondaryCta}>
+              Visit Hobby Hub
+            </Link>
+          </div>
+        </div>
+
+        <div className={styles.hobbySummaryGrid}>
+          <Link to="/account/workshops" className={styles.hobbyStatCard}>
+            <span className={styles.hobbyStatLabel}>Workshops</span>
+            <strong className={styles.hobbyStatValue}>
+              {registrations.filter((r) => r.status === 'Confirmed').length} upcoming
+            </strong>
+            <span className={styles.hobbyStatHint}>
+              {registrations[0]?.title || 'Explore hands-on studio classes'}
+            </span>
+          </Link>
+
+          <Link to="/account/clubs" className={styles.hobbyStatCard}>
+            <span className={styles.hobbyStatLabel}>Neighborhood Clubs</span>
+            <strong className={styles.hobbyStatValue}>
+              {joinedClubIds.length} joined
+            </strong>
+            <span className={styles.hobbyStatHint}>
+              Weekly stitch, sketch &amp; writing circles
+            </span>
+          </Link>
+
+          <Link to="/account/tables" className={styles.hobbyStatCard}>
+            <span className={styles.hobbyStatLabel}>Hobby Tables</span>
+            <strong className={styles.hobbyStatValue}>
+              {tableBookings.filter((t) => t.status !== 'Cancelled').length} reserved
+            </strong>
+            <span className={styles.hobbyStatHint}>
+              {tableBookings[0]?.tableTypeName || 'Craft tables & studio nooks'}
+            </span>
+          </Link>
+        </div>
+      </section>
+
+      {/* Row 4: Book Orders & Lendings with tabs */}
       <section className={styles.sectionCard} aria-label="Book orders and lendings">
         <div className={styles.sectionHeader}>
           <div>

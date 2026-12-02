@@ -5,6 +5,7 @@ import {
   ChevronDown,
   LogOut,
   Moon,
+  Palette,
   ShoppingBag,
   Sun,
   Tag,
@@ -20,7 +21,7 @@ const NAV_LINKS = [
   { to: '/', label: 'Home' },
   { to: '/books', label: 'Books' },
   { to: '/reading-spaces', label: 'Reading Spaces' },
-  { to: '/hobby-hub', label: 'Hobby Hub' },
+  { to: '/hobby-hub', label: 'Hobby Hub', icon: Palette },
   { to: '/sell', label: 'Sell a Book' },
 ];
 
@@ -95,8 +96,8 @@ export default function Navbar() {
           <img
             src={areaLogo}
             alt="AREA logo"
-            width={40}
-            height={40}
+            width={52}
+            height={52}
             className={styles.logo}
           />
           <div className={styles.brandText}>
@@ -114,6 +115,7 @@ export default function Navbar() {
         <nav className={styles.desktopNav} aria-label="Main navigation">
           {NAV_LINKS.map((item) => {
             const active = isActive(item.to);
+            const NavIcon = item.icon;
             return (
               <Link
                 key={item.to}
@@ -128,7 +130,8 @@ export default function Navbar() {
                     : ''
                 }`}
               >
-                {item.label}
+                {NavIcon && <NavIcon size={15} aria-hidden="true" />}
+                <span>{item.label}</span>
               </Link>
             );
           })}
@@ -234,6 +237,15 @@ export default function Navbar() {
                   >
                     <CalendarCheck size={15} aria-hidden="true" />
                     <span>My Bookings</span>
+                  </Link>
+                  <Link
+                    to="/account/workshops"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className={styles.dropdownItem}
+                  >
+                    <Palette size={15} aria-hidden="true" />
+                    <span>My Workshops</span>
                   </Link>
                   <Link
                     to="/account/orders"

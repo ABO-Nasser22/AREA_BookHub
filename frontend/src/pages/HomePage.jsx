@@ -120,7 +120,7 @@ export default function HomePage() {
             </p>
             <div className={styles.heroActions}>
               <a href="#what-would-you-like-to-do" className={styles.heroCta}>
-                <span>Find your space</span>
+                <span>Explore AREA</span>
                 <ArrowDown size={16} />
               </a>
             </div>

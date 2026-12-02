@@ -726,6 +726,32 @@ export const accountService = {
     return nextOrders;
   },
 
+  async addToWishlist(email, book) {
+    await delay(140);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Session expired.');
+
+    const existing = record.wishlist || [];
+    if (existing.some((item) => item.id === book.id)) {
+      return existing;
+    }
+    const nextItem = {
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      category: book.category,
+      coverTone: book.coverTone,
+      coverAccent: book.coverAccent,
+      buyPrice: book.buyPrice ?? 0,
+    };
+    const nextWishlist = [nextItem, ...existing];
+    db[key] = { ...record, wishlist: nextWishlist };
+    saveDatabase(db);
+    return nextWishlist;
+  },
+
   async removeFromWishlist(email, bookId) {
     await delay(140);
     const key = email.trim().toLowerCase();

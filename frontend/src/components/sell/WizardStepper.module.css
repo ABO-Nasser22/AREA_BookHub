@@ -44,31 +44,33 @@
 .list {
   display: none;
   list-style: none;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 
 @media (min-width: 760px) {
   .list {
-    display: grid;
+    display: flex;
   }
 }
 
 .item {
-  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .stepBtn {
-  width: 100%;
-  display: flex;
+  width: auto;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 10px;
+  padding: 9px 12px;
   border-radius: 14px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--area-text-muted);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 500;
   text-align: left;
   cursor: default;
@@ -119,7 +121,5 @@
 }
 
 .label {
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }

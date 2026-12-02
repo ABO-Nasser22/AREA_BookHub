@@ -1,0 +1,85 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.headerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.subtitle {
+  margin-top: 6px;
+  max-width: 600px;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: var(--area-text-medium);
+}
+
+.viewToggle {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+}
+
+.viewBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--area-text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.viewBtnActive {
+  background: var(--area-brown-dark);
+  color: var(--area-text-inverse);
+}
+
+:root[data-theme='dark'] .viewBtnActive {
+  background: var(--area-amber);
+  color: var(--area-brown-dark);
+}
+
+.grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.listStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}

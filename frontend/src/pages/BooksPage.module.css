@@ -211,6 +211,36 @@
   border-right: 1px solid rgba(255, 255, 255, 0.16);
 }
 
+.saveCoverBtn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(252, 249, 244, 0.35);
+  background: rgba(20, 12, 7, 0.42);
+  color: #FCF9F4;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.saveCoverBtn:hover {
+  transform: translateY(-1px);
+  background: rgba(20, 12, 7, 0.65);
+}
+
+.saveCoverBtnActive {
+  background: var(--area-amber);
+  border-color: var(--area-amber-pale);
+  color: #FCF9F4;
+}
+
 .coverContent {
   position: relative;
   z-index: 1;
@@ -348,6 +378,40 @@
 
 .actionBtn:hover {
   background: var(--area-amber-dark);
+}
+
+.footerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.saveIconBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.saveIconBtn:hover {
+  background: var(--area-bg-beige);
+  border-color: var(--area-amber);
+  color: var(--area-amber-dark);
+}
+
+.saveIconBtnActive {
+  background: var(--area-amber-pale);
+  border-color: var(--area-amber);
+  color: var(--area-brown-dark);
 }
 
 .emptyState {

@@ -18,6 +18,7 @@ const defaultState = {
   bookings: [],
   orders: [],
   listings: [],
+  savedBookIds: [],
 };
 
 function loadState() {
@@ -30,6 +31,7 @@ function loadState() {
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       listings: Array.isArray(parsed.listings) ? parsed.listings : [],
+      savedBookIds: Array.isArray(parsed.savedBookIds) ? parsed.savedBookIds : [],
     };
   } catch {
     return defaultState;
@@ -79,7 +81,7 @@ export function AreaProvider({ children }) {
   const addToCart = useCallback(
     (item) => {
       setState((prev) => {
-        if (item.kind === 'book-buy') {
+        if (item.kind === 'book-buy' || item.kind === 'hobby-supply') {
           const existing = prev.cart.find((c) => c.id === item.id);
           if (existing) {
             return {
@@ -142,9 +144,21 @@ export function AreaProvider({ children }) {
             status: 'Confirmed',
             createdAt: new Date().toISOString(),
           });
+        } else if (item.kind === 'hobby-table') {
+          newOrders.push({
+            id: `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            orderRef: ref,
+            kind: 'hobby-table',
+            title: item.title,
+            author: item.studioName,
+            detail: `${item.dateLabel} · ${item.timeRange} · ${item.partySize} makers`,
+            total: item.total,
+            status: 'Confirmed',
+            createdAt: new Date().toISOString(),
+          });
         } else {
           const total =
-            item.kind === 'book-buy'
+            item.kind === 'book-buy' || item.kind === 'hobby-supply'
               ? item.unitPrice * (item.quantity || 1)
               : item.weeklyPrice * item.weeks;
           newOrders.push({
@@ -156,7 +170,9 @@ export function AreaProvider({ children }) {
             detail:
               item.kind === 'book-buy'
                 ? `${item.condition} · Qty ${item.quantity || 1}`
-                : `${item.format} · ${item.startDate} – ${item.endDate}`,
+                : item.kind === 'hobby-supply'
+                  ? `Hobby Supply · Qty ${item.quantity || 1}`
+                  : `${item.format} · ${item.startDate} – ${item.endDate}`,
             total,
             status: 'Confirmed',
             createdAt: new Date().toISOString(),
@@ -215,8 +231,24 @@ export function AreaProvider({ children }) {
     return newListing;
   }, []);
 
+  const toggleSavedBook = useCallback((bookId) => {
+    setState((prev) => {
+      const exists = prev.savedBookIds.includes(bookId);
+      return {
+        ...prev,
+        savedBookIds: exists
+          ? prev.savedBookIds.filter((id) => id !== bookId)
+          : [bookId, ...prev.savedBookIds],
+      };
+    });
+  }, []);
+
   const cartCount = state.cart.reduce(
-    (sum, item) => sum + (item.kind === 'book-buy' ? item.quantity || 1 : 1),
+    (sum, item) =>
+      sum +
+      (item.kind === 'book-buy' || item.kind === 'hobby-supply'
+        ? item.quantity || 1
+        : 1),
     0
   );
 
@@ -227,6 +259,7 @@ export function AreaProvider({ children }) {
         bookings: state.bookings,
         orders: state.orders,
         listings: state.listings,
+        savedBookIds: state.savedBookIds,
         cartCount,
         theme,
         toggleTheme,
@@ -240,6 +273,7 @@ export function AreaProvider({ children }) {
         getBookedHoursForDate,
         cancelBooking,
         addListing,
+        toggleSavedBook,
       }}
     >
       {children}

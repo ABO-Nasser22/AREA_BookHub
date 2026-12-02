@@ -204,3 +204,57 @@
   margin-top: 3px;
   flex-shrink: 0;
 }
+
+.hobbySummaryGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 680px) {
+  .hobbySummaryGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.hobbyStatCard {
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
+}
+
+.hobbyStatCard:hover {
+  border-color: var(--area-amber);
+  background: var(--area-bg-beige);
+  transform: translateY(-2px);
+}
+
+.hobbyStatLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--area-sage-dark);
+}
+
+.hobbyStatValue {
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.hobbyStatHint {
+  font-size: 0.78rem;
+  color: var(--area-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -10,6 +10,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useArea } from '../context/AreaContext';
+import { useAuth } from '../context/AuthContext';
+import { useHobby } from '../context/HobbyContext';
 import { Link, useRouter } from '../context/RouterContext';
 import { HOBBY_VENUES } from '../data/catalog';
 import styles from './SecondaryPages.module.css';
@@ -196,11 +198,13 @@ export function SellBookPage() {
 
 export function CartPage() {
   const { cart, removeFromCart, checkoutCart, notify } = useArea();
+  const { isAuthenticated } = useAuth();
+  const { reserveHobbyTable } = useHobby();
   const { navigate } = useRouter();
   const [checkedOutRef, setCheckedOutRef] = useState('');
 
   const total = cart.reduce((sum, item) => {
-    if (item.kind === 'book-buy') {
+    if (item.kind === 'book-buy' || item.kind === 'hobby-supply') {
       return sum + item.unitPrice * (item.quantity || 1);
     }
     if (item.kind === 'book-borrow') {
@@ -209,10 +213,32 @@ export function CartPage() {
     if (item.kind === 'reading-space') {
       return sum + item.hourlyPrice * item.hours * item.seats;
     }
+    if (item.kind === 'hobby-table') {
+      return sum + item.total;
+    }
     return sum;
   }, 0);
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
+    if (isAuthenticated) {
+      const tableItems = cart.filter((item) => item.kind === 'hobby-table');
+      for (const tb of tableItems) {
+        await reserveHobbyTable({
+          tableTypeId: tb.tableTypeId,
+          tableTypeName: tb.tableTypeName,
+          studioName: tb.studioName,
+          dateStr: tb.dateStr,
+          dateLabel: tb.dateLabel,
+          startHour: tb.startHour,
+          duration: tb.duration,
+          partySize: tb.partySize,
+          addOnIds: tb.addOnIds || [],
+          addOnLabels: tb.addOnLabels || [],
+          total: tb.total,
+          notes: tb.notes || '',
+        });
+      }
+    }
     const ref = checkoutCart();
     setCheckedOutRef(ref);
     notify(`Order ${ref} confirmed!`);
@@ -268,11 +294,13 @@ export function CartPage() {
           <div className={styles.listStack}>
             {cart.map((item) => {
               const itemTotal =
-                item.kind === 'book-buy'
+                item.kind === 'book-buy' || item.kind === 'hobby-supply'
                   ? item.unitPrice * (item.quantity || 1)
                   : item.kind === 'book-borrow'
                     ? item.weeklyPrice * item.weeks
-                    : item.hourlyPrice * item.hours * item.seats;
+                    : item.kind === 'hobby-table'
+                      ? item.total
+                      : item.hourlyPrice * item.hours * item.seats;
 
               return (
                 <div key={item.id} className={styles.cartItem}>
@@ -280,9 +308,13 @@ export function CartPage() {
                     <span className={styles.badge}>
                       {item.kind === 'book-buy'
                         ? 'Purchase'
-                        : item.kind === 'book-borrow'
-                          ? 'Borrow & Reserve'
-                          : 'Reading Space'}
+                        : item.kind === 'hobby-supply'
+                          ? 'Hobby Supply'
+                          : item.kind === 'hobby-table'
+                            ? 'Hobby Table'
+                            : item.kind === 'book-borrow'
+                              ? 'Borrow & Reserve'
+                              : 'Reading Space'}
                     </span>
                     <p className={styles.itemTitle}>
                       {item.kind === 'reading-space'
@@ -290,12 +322,14 @@ export function CartPage() {
                         : item.title}
                     </p>
                     <p className={styles.itemSub}>
-                      {item.kind === 'book-buy' &&
-                        `${item.author} · ${item.condition} · Qty ${item.quantity || 1}`}
+                      {(item.kind === 'book-buy' || item.kind === 'hobby-supply') &&
+                        `${item.author} · ${item.condition || 'New'} · Qty ${item.quantity || 1}`}
                       {item.kind === 'book-borrow' &&
                         `${item.author} · ${item.format} · ${item.startDate} – ${item.endDate}`}
                       {item.kind === 'reading-space' &&
                         `${item.dateLabel} · ${item.timeRange} · ${item.seats} reader${item.seats > 1 ? 's' : ''}`}
+                      {item.kind === 'hobby-table' &&
+                        `${item.dateLabel} · ${item.timeRange} · ${item.partySize} makers`}
                     </p>
                   </div>
                   <div className={styles.cartRight}>

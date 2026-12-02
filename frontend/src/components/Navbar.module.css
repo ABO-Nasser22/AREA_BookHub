@@ -23,7 +23,7 @@
 .inner {
   max-width: 1180px;
   margin: 0 auto;
-  height: 72px;
+  height: 76px;
   padding: 0 16px;
   display: flex;
   align-items: center;
@@ -47,11 +47,13 @@
 }
 
 .logo {
-  width: 40px;
-  height: 40px;
+  width: 52px;
+  height: 52px;
   border-radius: 999px;
   object-fit: cover;
-  border: 1px solid rgba(220, 203, 181, 0.6);
+  border: 2px solid rgba(213, 133, 31, 0.55);
+  box-shadow: 0 3px 10px rgba(59, 36, 24, 0.16);
+  flex-shrink: 0;
 }
 
 .brandText {
@@ -89,6 +91,9 @@
 }
 
 .navLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   text-decoration: none;
   font-size: 0.875rem;
   font-weight: 500;

@@ -1,0 +1,99 @@
+.slotsGrid,
+.skeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 520px) {
+  .slotsGrid,
+  .skeletonGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.skeletonSlot {
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(
+    90deg,
+    var(--area-skeleton-base) 25%,
+    var(--area-skeleton-highlight) 50%,
+    var(--area-skeleton-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.3s ease infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.closedBox {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--area-status-pending-border);
+  background: var(--area-status-pending-bg);
+  color: var(--area-status-pending-text);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.slotBtn {
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.slotBtn:hover:not(:disabled) {
+  border-color: var(--area-amber);
+  background: var(--area-bg-beige);
+}
+
+.slotSelected {
+  background: var(--area-brown-dark);
+  border-color: var(--area-brown-dark);
+  color: var(--area-text-inverse);
+}
+
+.slotSelected:hover:not(:disabled) {
+  background: var(--area-brown);
+  color: var(--area-text-inverse);
+}
+
+:root[data-theme='dark'] .slotSelected {
+  background: var(--area-amber);
+  border-color: var(--area-amber);
+  color: var(--area-brown-dark);
+}
+
+.slotBooked {
+  background: var(--area-bg-beige);
+  color: var(--area-text-muted);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.slotTag {
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

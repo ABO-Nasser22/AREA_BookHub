@@ -25,8 +25,8 @@ export default function Footer() {
             <img
               src={areaLogo}
               alt="AREA logo"
-              width={42}
-              height={42}
+              width={54}
+              height={54}
               loading="lazy"
               className={styles.logo}
             />

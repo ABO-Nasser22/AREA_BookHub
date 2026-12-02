@@ -294,6 +294,15 @@ export function AuthProvider({ children }) {
     [user?.email]
   );
 
+  const addToWishlist = useCallback(
+    async (book) => {
+      if (!user?.email) return;
+      const next = await accountService.addToWishlist(user.email, book);
+      setWishlist(next);
+    },
+    [user?.email]
+  );
+
   const removeFromWishlist = useCallback(
     async (bookId) => {
       if (!user?.email) return;
@@ -371,6 +380,7 @@ export function AuthProvider({ children }) {
         rescheduleBooking,
         renewOrder,
         returnOrder,
+        addToWishlist,
         removeFromWishlist,
         loadSampleActivity,
       }}

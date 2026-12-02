@@ -2,7 +2,7 @@ import {
   BookOpen,
   Home,
   LampDesk,
-  Paintbrush,
+  Palette,
   ShoppingBag,
   User,
 } from 'lucide-react';
@@ -14,7 +14,7 @@ const BOTTOM_ITEMS = [
   { to: '/', label: 'Home', icon: Home },
   { to: '/books', label: 'Books', icon: BookOpen },
   { to: '/reading-spaces', label: 'Spaces', icon: LampDesk },
-  { to: '/hobby-hub', label: 'Hobby', icon: Paintbrush },
+  { to: '/hobby-hub', label: 'Hobby', icon: Palette },
   { to: '/cart', label: 'Cart', icon: ShoppingBag, showBadge: true },
   { to: '/account', label: 'Account', icon: User },
 ];

@@ -1,0 +1,35 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  color: var(--area-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.chip:hover {
+  border-color: var(--area-amber);
+  background: var(--area-bg-beige);
+  color: var(--area-text-primary);
+  transform: translateY(-1px);
+}
+
+.chipActive {
+  border-color: var(--area-sage-dark);
+  background: var(--area-sage-pale);
+  color: var(--area-sage-dark);
+  font-weight: 600;
+}

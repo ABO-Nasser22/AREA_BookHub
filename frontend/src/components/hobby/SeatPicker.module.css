@@ -1,0 +1,238 @@
+.box,
+.confirmBox {
+  padding: 22px;
+  border-radius: var(--area-radius-card);
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  box-shadow: var(--area-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.headerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.price {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--area-amber-dark);
+}
+
+.perSeat {
+  font-size: 0.84rem;
+  color: var(--area-text-muted);
+}
+
+.alreadyBox {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--area-status-confirmed-border);
+  background: var(--area-status-confirmed-bg);
+  color: var(--area-status-confirmed-text);
+  font-size: 0.84rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inlineLink {
+  font-weight: 700;
+  color: inherit;
+}
+
+.stepperRow {
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stepperLabel {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--area-text-primary);
+}
+
+.stepperSub {
+  font-size: 0.76rem;
+  color: var(--area-text-muted);
+}
+
+.stepperControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stepBtn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.stepBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stepVal {
+  min-width: 20px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.totalRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--area-bg-beige);
+  font-size: 0.9rem;
+  color: var(--area-text-secondary);
+}
+
+.totalRow strong {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--area-amber-dark);
+}
+
+.primaryBtn,
+.secondaryBtn,
+.waitlistBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.16s ease, filter 0.16s ease, background-color 0.16s ease;
+}
+
+.primaryBtn {
+  border: none;
+  background: var(--area-gradient-amber);
+  color: var(--area-text-inverse);
+  box-shadow: var(--area-shadow-amber);
+}
+
+:root[data-theme='dark'] .primaryBtn {
+  color: var(--area-brown-dark);
+}
+
+.primaryBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.secondaryBtn,
+.waitlistBtn {
+  border: 1px solid var(--area-border-accent);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+}
+
+.secondaryBtn:hover,
+.waitlistBtn:hover:not(:disabled) {
+  background: var(--area-bg-beige);
+}
+
+.waitlistWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.waitlistText {
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--area-text-medium);
+}
+
+.waitlistJoined {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--area-status-info-bg);
+  color: var(--area-status-info-text);
+  font-size: 0.84rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.errorText {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--area-status-danger-text);
+}
+
+.confirmBox {
+  align-items: center;
+  text-align: center;
+}
+
+.confirmIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: var(--area-status-confirmed-bg);
+  color: var(--area-status-confirmed-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.confirmTitle {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.confirmRef {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--area-bg-soft);
+  border: 1px solid var(--area-border);
+  font-size: 0.82rem;
+  color: var(--area-text-secondary);
+}
+
+.confirmMeta {
+  font-size: 0.86rem;
+  color: var(--area-text-medium);
+}
+
+.confirmActions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
