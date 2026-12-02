@@ -1,0 +1,126 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: var(--area-backdrop);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.dialog {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  padding: 26px;
+  border-radius: var(--area-radius-card);
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  box-shadow: var(--area-shadow-card-hover);
+  text-align: center;
+  animation: formReveal 0.18s ease-out;
+}
+
+.closeBtn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  color: var(--area-text-medium);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.closeBtn:hover {
+  background: var(--area-bg-beige);
+  color: var(--area-text-primary);
+}
+
+.iconBox {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  background: var(--area-status-pending-bg);
+  color: var(--area-status-pending-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iconDanger {
+  background: var(--area-status-danger-bg);
+  color: var(--area-status-danger-text);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.message {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--area-text-medium);
+}
+
+.actions {
+  margin-top: 22px;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.cancelBtn,
+.dangerBtn,
+.primaryBtn {
+  flex: 1;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.16s ease, background-color 0.16s ease;
+}
+
+.cancelBtn {
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+}
+
+.cancelBtn:hover {
+  background: var(--area-bg-beige);
+}
+
+.dangerBtn {
+  border: none;
+  background: var(--area-danger);
+  color: var(--area-text-inverse);
+}
+
+.dangerBtn:hover {
+  background: var(--area-danger-hover);
+}
+
+.primaryBtn {
+  border: none;
+  background: var(--area-gradient-amber);
+  color: var(--area-text-inverse);
+}
+
+.primaryBtn:hover {
+  filter: brightness(1.06);
+}

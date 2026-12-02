@@ -4,15 +4,25 @@ import MobileBottomNav from './components/MobileBottomNav';
 import Navbar from './components/Navbar';
 import ToastContainer from './components/ToastContainer';
 import { AreaProvider } from './context/AreaContext';
+import { AuthProvider } from './context/AuthContext';
 import { RouterProvider, useRouter } from './context/RouterContext';
+import {
+  AccountAuthPage,
+  AccountBookingsPage,
+  AccountCardPage,
+  AccountOrdersPage,
+  AccountOverviewPage,
+  AccountSettingsPage,
+  ProtectedAccountRoute,
+} from './pages/AccountPages';
+import AccountSalesPage from './pages/AccountSalesPage';
 import BooksPage from './pages/BooksPage';
 import HomePage from './pages/HomePage';
 import ReadingSpacesPage from './pages/ReadingSpacesPage';
+import { SellLandingPage, SellWizardPage } from './pages/SellPages';
 import {
-  AccountPage,
   CartPage,
   HobbyHubPage,
-  SellBookPage,
 } from './pages/SecondaryPages';
 
 function AppRoutes() {
@@ -37,12 +47,52 @@ function AppRoutes() {
     content = <ReadingSpacesPage />;
   } else if (pathname === '/hobby-hub') {
     content = <HobbyHubPage />;
-  } else if (pathname === '/sell-a-book') {
-    content = <SellBookPage />;
+  } else if (pathname === '/sell' || pathname === '/sell-a-book') {
+    content = <SellLandingPage />;
+  } else if (pathname === '/sell/new') {
+    content = (
+      <ProtectedAccountRoute>
+        <SellWizardPage />
+      </ProtectedAccountRoute>
+    );
   } else if (pathname === '/cart') {
     content = <CartPage />;
   } else if (pathname === '/account') {
-    content = <AccountPage />;
+    content = <AccountOverviewPage />;
+  } else if (pathname === '/account/sign-in') {
+    content = <AccountAuthPage initialMode="signin" />;
+  } else if (pathname === '/account/sign-up') {
+    content = <AccountAuthPage initialMode="signup" />;
+  } else if (pathname === '/account/card') {
+    content = (
+      <ProtectedAccountRoute>
+        <AccountCardPage />
+      </ProtectedAccountRoute>
+    );
+  } else if (pathname === '/account/bookings') {
+    content = (
+      <ProtectedAccountRoute>
+        <AccountBookingsPage />
+      </ProtectedAccountRoute>
+    );
+  } else if (pathname === '/account/orders') {
+    content = (
+      <ProtectedAccountRoute>
+        <AccountOrdersPage />
+      </ProtectedAccountRoute>
+    );
+  } else if (pathname === '/account/sales') {
+    content = (
+      <ProtectedAccountRoute>
+        <AccountSalesPage />
+      </ProtectedAccountRoute>
+    );
+  } else if (pathname === '/account/settings') {
+    content = (
+      <ProtectedAccountRoute>
+        <AccountSettingsPage />
+      </ProtectedAccountRoute>
+    );
   } else {
     content = <HomePage />;
   }
@@ -62,7 +112,9 @@ export default function App() {
   return (
     <RouterProvider>
       <AreaProvider>
-        <AppRoutes />
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
       </AreaProvider>
     </RouterProvider>
   );

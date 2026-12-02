@@ -1,0 +1,762 @@
+import { BOOKS } from '../data/catalog';
+
+const ACCOUNTS_KEY = 'area_accounts_db_v1';
+const SESSION_KEY = 'area_auth_session_v1';
+
+/**
+ * @typedef {'Confirmed' | 'Pending' | 'Cancelled'} BookingStatus
+ * @typedef {'orders' | 'borrowed' | 'reserved'} LendingTab
+ * @typedef {'Delivered' | 'In Transit' | 'Processing' | 'Borrowed' | 'Overdue' | 'Returned' | 'Ready for Pickup' | 'Pending' | 'Cancelled'} OrderStatus
+ */
+
+/**
+ * @typedef {Object} NotificationPreferences
+ * @property {boolean} bookingReminders
+ * @property {boolean} dueDateAlerts
+ * @property {boolean} newArrivals
+ * @property {boolean} hobbyEvents
+ */
+
+/**
+ * @typedef {Object} ReaderCardInfo
+ * @property {string} memberId
+ * @property {string} joinDate
+ * @property {'Active' | 'Pending' | 'Suspended'} status
+ * @property {string} tier
+ * @property {string} homeBranch
+ * @property {number} borrowLimit
+ */
+
+/**
+ * @typedef {Object} UserAccount
+ * @property {string} id
+ * @property {string} name
+ * @property {string} email
+ * @property {string} phone
+ * @property {string} avatarColor
+ * @property {string} avatarUrl
+ * @property {string} userType
+ * @property {ReaderCardInfo} readerCard
+ * @property {NotificationPreferences} preferences
+ */
+
+/**
+ * @typedef {Object} SpaceBookingItem
+ * @property {string} id
+ * @property {string} locationId
+ * @property {string} locationName
+ * @property {string} spotName
+ * @property {string} dateStr
+ * @property {string} dateLabel
+ * @property {number} startHour
+ * @property {number} duration
+ * @property {string} timeRange
+ * @property {number} seats
+ * @property {number} total
+ * @property {BookingStatus} status
+ * @property {string} notes
+ * @property {string} createdAt
+ */
+
+/**
+ * @typedef {Object} BookOrderRecord
+ * @property {string} id
+ * @property {string} orderRef
+ * @property {LendingTab} category
+ * @property {string} title
+ * @property {string} author
+ * @property {string} coverTone
+ * @property {string} coverAccent
+ * @property {string} format
+ * @property {string} orderedDate
+ * @property {string} [dueDate]
+ * @property {string} [returnedDate]
+ * @property {string} [pickupUntil]
+ * @property {number} total
+ * @property {OrderStatus} status
+ * @property {number} renewalsLeft
+ * @property {string[]} trackingSteps
+ */
+
+/**
+ * @typedef {Object} SavedBookItem
+ * @property {string} id
+ * @property {string} title
+ * @property {string} author
+ * @property {string} category
+ * @property {string} coverTone
+ * @property {string} coverAccent
+ * @property {number} buyPrice
+ */
+
+const delay = (ms = 220) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function formatOffsetDate(offsetDays) {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return {
+    iso: date.toISOString().slice(0, 10),
+    label: date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }),
+  };
+}
+
+function getBookMeta(bookId) {
+  return BOOKS.find((b) => b.id === bookId) || BOOKS[0];
+}
+
+function createDemoAccountData() {
+  const tomorrow = formatOffsetDate(2);
+  const nextWeek = formatOffsetDate(6);
+  const lastWeek = formatOffsetDate(-8);
+  const orderedRecent = formatOffsetDate(-3);
+  const orderedPast = formatOffsetDate(-16);
+  const dueSoon = formatOffsetDate(5);
+  const overdueDate = formatOffsetDate(-3);
+  const returnedDate = formatOffsetDate(-11);
+  const holdExpiry = formatOffsetDate(4);
+
+  const b1 = getBookMeta('book-watercolor');
+  const b2 = getBookMeta('book-craft-q14');
+  const b3 = getBookMeta('book-cosmos');
+  const b4 = getBookMeta('book-architecture');
+  const b5 = getBookMeta('book-novelist');
+  const b6 = getBookMeta('book-botanical');
+  const b7 = getBookMeta('book-orchard');
+  const b8 = getBookMeta('book-stitch');
+
+  return {
+    account: {
+      id: 'usr-clara-01',
+      name: 'Clara Vance',
+      email: 'clara@area.library',
+      phone: '(555) 284-1940',
+      avatarColor: 'sage',
+      avatarUrl: '',
+      userType: 'client',
+      readerCard: {
+        memberId: 'AREA-2025-0842',
+        joinDate: 'March 14, 2025',
+        status: 'Active',
+        tier: 'Neighborhood Reader',
+        homeBranch: 'Central Oakwood Library',
+        borrowLimit: 8,
+      },
+      preferences: {
+        bookingReminders: true,
+        dueDateAlerts: true,
+        newArrivals: true,
+        hobbyEvents: false,
+      },
+    },
+    password: 'reader123',
+    bookings: [
+      {
+        id: 'bk-demo-101',
+        locationId: 'loc-oakwood',
+        locationName: 'Central Oakwood Library',
+        spotName: 'Window Nook',
+        dateStr: tomorrow.iso,
+        dateLabel: tomorrow.label,
+        startHour: 10,
+        duration: 2,
+        timeRange: '10:00 AM – 12:00 PM',
+        seats: 2,
+        total: 16,
+        status: 'Confirmed',
+        notes: 'Near the south arched window if free.',
+        createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+      },
+      {
+        id: 'bk-demo-102',
+        locationId: 'loc-riverside',
+        locationName: 'Riverside Mezzanine Reading Hub',
+        spotName: 'Quiet Desk',
+        dateStr: nextWeek.iso,
+        dateLabel: nextWeek.label,
+        startHour: 14,
+        duration: 3,
+        timeRange: '2:00 PM – 5:00 PM',
+        seats: 1,
+        total: 27,
+        status: 'Pending',
+        notes: 'Awaiting mezzanine desk confirmation.',
+        createdAt: new Date(Date.now() - 86400000).toISOString(),
+      },
+      {
+        id: 'bk-demo-103',
+        locationId: 'loc-heritage',
+        locationName: 'Old Town Heritage Archive',
+        spotName: 'Group Table',
+        dateStr: lastWeek.iso,
+        dateLabel: lastWeek.label,
+        startHour: 11,
+        duration: 2,
+        timeRange: '11:00 AM – 1:00 PM',
+        seats: 3,
+        total: 54,
+        status: 'Cancelled',
+        notes: '',
+        createdAt: new Date(Date.now() - 86400000 * 10).toISOString(),
+      },
+    ],
+    orders: [
+      {
+        id: 'ord-demo-201',
+        orderRef: 'AREA-482190',
+        category: 'orders',
+        title: b2.title,
+        author: b2.author,
+        coverTone: b2.coverTone,
+        coverAccent: b2.coverAccent,
+        format: 'Print Issue · New',
+        orderedDate: orderedRecent.label,
+        total: 12,
+        status: 'In Transit',
+        renewalsLeft: 0,
+        trackingSteps: [
+          'Order placed at AREA Oakwood Desk',
+          'Wrapped in kraft paper & ribbon',
+          'Out for neighborhood courier delivery',
+        ],
+      },
+      {
+        id: 'ord-demo-202',
+        orderRef: 'AREA-471044',
+        category: 'orders',
+        title: b1.title,
+        author: b1.author,
+        coverTone: b1.coverTone,
+        coverAccent: b1.coverAccent,
+        format: 'Hardcover · New',
+        orderedDate: orderedPast.label,
+        total: 24,
+        status: 'Delivered',
+        renewalsLeft: 0,
+        trackingSteps: [
+          'Order confirmed',
+          'Dispatched from Oakwood Bindery',
+          'Delivered to front porch',
+        ],
+      },
+      {
+        id: 'ord-demo-301',
+        orderRef: 'LND-90312',
+        category: 'borrowed',
+        title: b4.title,
+        author: b4.author,
+        coverTone: b4.coverTone,
+        coverAccent: b4.coverAccent,
+        format: 'Physical Lending · 2 weeks',
+        orderedDate: orderedPast.label,
+        dueDate: overdueDate.label,
+        total: 14,
+        status: 'Overdue',
+        renewalsLeft: 1,
+        trackingSteps: [
+          'Checked out at Central Oakwood Library',
+          'Due date passed — please renew or return to desk',
+        ],
+      },
+      {
+        id: 'ord-demo-302',
+        orderRef: 'LND-90488',
+        category: 'borrowed',
+        title: b3.title,
+        author: b3.author,
+        coverTone: b3.coverTone,
+        coverAccent: b3.coverAccent,
+        format: 'Physical Lending · 2 weeks',
+        orderedDate: orderedRecent.label,
+        dueDate: dueSoon.label,
+        total: 10,
+        status: 'Borrowed',
+        renewalsLeft: 2,
+        trackingSteps: [
+          'Checked out at Riverside Mezzanine',
+          `Due back by ${dueSoon.label}`,
+        ],
+      },
+      {
+        id: 'ord-demo-303',
+        orderRef: 'LND-89201',
+        category: 'borrowed',
+        title: b5.title,
+        author: b5.author,
+        coverTone: b5.coverTone,
+        coverAccent: b5.coverAccent,
+        format: 'Physical Lending · 1 week',
+        orderedDate: formatOffsetDate(-22).label,
+        dueDate: formatOffsetDate(-15).label,
+        returnedDate: returnedDate.label,
+        total: 3,
+        status: 'Returned',
+        renewalsLeft: 0,
+        trackingSteps: [
+          'Checked out at Cedar Lane Study',
+          `Returned cleanly on ${returnedDate.label}`,
+        ],
+      },
+      {
+        id: 'ord-demo-401',
+        orderRef: 'RSV-11820',
+        category: 'reserved',
+        title: b6.title,
+        author: b6.author,
+        coverTone: b6.coverTone,
+        coverAccent: b6.coverAccent,
+        format: 'Physical Hold · Oakwood Desk',
+        orderedDate: orderedRecent.label,
+        pickupUntil: holdExpiry.label,
+        total: 6,
+        status: 'Ready for Pickup',
+        renewalsLeft: 0,
+        trackingSteps: [
+          'Hold placed in neighborhood catalog',
+          `Ready at Central Oakwood pickup shelf until ${holdExpiry.label}`,
+        ],
+      },
+      {
+        id: 'ord-demo-402',
+        orderRef: 'RSV-11904',
+        category: 'reserved',
+        title: b7.title,
+        author: b7.author,
+        coverTone: b7.coverTone,
+        coverAccent: b7.coverAccent,
+        format: 'Physical Hold · Queue #2',
+        orderedDate: formatOffsetDate(-1).label,
+        total: 3,
+        status: 'Pending',
+        renewalsLeft: 0,
+        trackingSteps: [
+          'Hold request confirmed',
+          'Waiting for current reader return (position #2)',
+        ],
+      },
+    ],
+    wishlist: [
+      {
+        id: b1.id,
+        title: b1.title,
+        author: b1.author,
+        category: b1.category,
+        coverTone: b1.coverTone,
+        coverAccent: b1.coverAccent,
+        buyPrice: b1.buyPrice,
+      },
+      {
+        id: b6.id,
+        title: b6.title,
+        author: b6.author,
+        category: b6.category,
+        coverTone: b6.coverTone,
+        coverAccent: b6.coverAccent,
+        buyPrice: b6.buyPrice,
+      },
+      {
+        id: b8.id,
+        title: b8.title,
+        author: b8.author,
+        category: b8.category,
+        coverTone: b8.coverTone,
+        coverAccent: b8.coverAccent,
+        buyPrice: b8.buyPrice,
+      },
+    ],
+  };
+}
+
+function loadDatabase() {
+  try {
+    const raw = localStorage.getItem(ACCOUNTS_KEY);
+    if (!raw) {
+      const demo = createDemoAccountData();
+      const seed = { [demo.account.email.toLowerCase()]: demo };
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(seed));
+      return seed;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed['clara@area.library']) {
+      parsed['clara@area.library'] = createDemoAccountData();
+    }
+    return parsed;
+  } catch {
+    const demo = createDemoAccountData();
+    return { [demo.account.email.toLowerCase()]: demo };
+  }
+}
+
+function saveDatabase(db) {
+  try {
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(db));
+  } catch {
+    // Ignore storage quota errors in restricted environments
+  }
+}
+
+function loadSessionEmail() {
+  try {
+    return localStorage.getItem(SESSION_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function saveSessionEmail(email) {
+  try {
+    if (email) {
+      localStorage.setItem(SESSION_KEY, email);
+    } else {
+      localStorage.removeItem(SESSION_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function buildFreshAccountRecord({ name, email, password, userType = 'client' }) {
+  const num = Math.floor(1000 + Math.random() * 9000);
+  const year = new Date().getFullYear();
+  const joinDate = new Date().toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+
+  return {
+    account: {
+      id: `usr-${Date.now()}`,
+      name: name.trim(),
+      email: email.trim(),
+      phone: '',
+      avatarColor: 'amber',
+      avatarUrl: '',
+      userType,
+      readerCard: {
+        memberId: `AREA-${year}-${num}`,
+        joinDate,
+        status: 'Active',
+        tier: 'Neighborhood Reader',
+        homeBranch: 'Central Oakwood Library',
+        borrowLimit: 6,
+      },
+      preferences: {
+        bookingReminders: true,
+        dueDateAlerts: true,
+        newArrivals: false,
+        hobbyEvents: true,
+      },
+    },
+    password,
+    bookings: [],
+    orders: [],
+    wishlist: [],
+  };
+}
+
+function formatReadableNameFromEmail(email) {
+  const localPart = email.split('@')[0] || 'Reader';
+  return localPart
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+export const DEMO_CREDENTIALS = {
+  email: 'clara@area.library',
+  password: 'reader123',
+};
+
+export const accountService = {
+  getCurrentSessionEmail() {
+    return loadSessionEmail();
+  },
+
+  async getSessionAccount() {
+    await delay(140);
+    const email = loadSessionEmail().toLowerCase();
+    if (!email) return null;
+    const db = loadDatabase();
+    const record = db[email];
+    return record ? record.account : null;
+  },
+
+  async signIn({ email, password }) {
+    await delay(260);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    let record = db[key];
+
+    if (record) {
+      if (record.password && record.password !== password && password !== 'demo') {
+        throw new Error('Incorrect password. For the demo account, use "reader123".');
+      }
+    } else {
+      // Create a welcoming seeded profile for any new reader email signing in directly
+      const seed = createDemoAccountData();
+      const friendlyName = formatReadableNameFromEmail(email.trim());
+      record = {
+        ...seed,
+        account: {
+          ...seed.account,
+          id: `usr-${Date.now()}`,
+          name: friendlyName,
+          email: email.trim(),
+          readerCard: {
+            ...seed.account.readerCard,
+            memberId: `AREA-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+          },
+        },
+        password,
+      };
+      db[key] = record;
+      saveDatabase(db);
+    }
+
+    saveSessionEmail(key);
+    return record.account;
+  },
+
+  async signUp({ name, email, password, userType = 'client' }) {
+    await delay(280);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+
+    if (db[key]) {
+      throw new Error('An account with this email already exists. Please sign in instead.');
+    }
+
+    const record = buildFreshAccountRecord({ name, email, password, userType });
+    db[key] = record;
+    saveDatabase(db);
+    saveSessionEmail(key);
+    return record.account;
+  },
+
+  async signOut() {
+    await delay(100);
+    saveSessionEmail('');
+  },
+
+  async getAccountDashboard(email, { simulateError = false } = {}) {
+    await delay(240);
+    if (simulateError) {
+      throw new Error('Unable to reach the AREA library desk right now. Please try again.');
+    }
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) {
+      throw new Error('Account record could not be found.');
+    }
+    return {
+      account: record.account,
+      bookings: record.bookings || [],
+      orders: record.orders || [],
+      wishlist: record.wishlist || [],
+    };
+  },
+
+  async updateProfile(email, updates) {
+    await delay(220);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Session expired. Please sign in again.');
+
+    const nextEmail = (updates.email || record.account.email).trim();
+    const nextKey = nextEmail.toLowerCase();
+
+    if (nextKey !== key && db[nextKey]) {
+      throw new Error('Another account is already using that email address.');
+    }
+
+    const updatedAccount = {
+      ...record.account,
+      name: updates.name?.trim() || record.account.name,
+      email: nextEmail,
+      phone: updates.phone?.trim() ?? record.account.phone,
+      avatarColor: updates.avatarColor || record.account.avatarColor,
+      avatarUrl: updates.avatarUrl ?? record.account.avatarUrl,
+    };
+
+    const nextRecord = { ...record, account: updatedAccount };
+    if (nextKey !== key) {
+      delete db[key];
+      saveSessionEmail(nextKey);
+    }
+    db[nextKey] = nextRecord;
+    saveDatabase(db);
+    return updatedAccount;
+  },
+
+  async changePassword(email, { currentPassword, newPassword }) {
+    await delay(240);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Session expired.');
+
+    if (record.password && record.password !== currentPassword) {
+      throw new Error('Current password does not match our records.');
+    }
+    db[key] = { ...record, password: newPassword };
+    saveDatabase(db);
+    return true;
+  },
+
+  async updatePreferences(email, preferences) {
+    await delay(180);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Session expired.');
+
+    const updatedAccount = {
+      ...record.account,
+      preferences: { ...record.account.preferences, ...preferences },
+    };
+    db[key] = { ...record, account: updatedAccount };
+    saveDatabase(db);
+    return updatedAccount;
+  },
+
+  async deleteAccount(email) {
+    await delay(260);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    delete db[key];
+    saveDatabase(db);
+    saveSessionEmail('');
+    return true;
+  },
+
+  async cancelBooking(email, bookingId) {
+    await delay(180);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Session expired.');
+
+    const nextBookings = (record.bookings || []).map((b) =>
+      b.id === bookingId ? { ...b, status: 'Cancelled' } : b
+    );
+    db[key] = { ...record, bookings: nextBookings };
+    saveDatabase(db);
+    return nextBookings;
+  },
+
+  async rescheduleBooking(email, bookingId, updates) {
+    await delay(220);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Session expired.');
+
+    const nextBookings = (record.bookings || []).map((b) =>
+      b.id === bookingId
+        ? {
+            ...b,
+            dateStr: updates.dateStr,
+            dateLabel: updates.dateLabel,
+            startHour: updates.startHour,
+            timeRange: updates.timeRange,
+            status: 'Confirmed',
+          }
+        : b
+    );
+    db[key] = { ...record, bookings: nextBookings };
+    saveDatabase(db);
+    return nextBookings;
+  },
+
+  async renewOrder(email, orderId) {
+    await delay(200);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Session expired.');
+
+    const extendedDue = formatOffsetDate(14).label;
+    const nextOrders = (record.orders || []).map((o) => {
+      if (o.id !== orderId) return o;
+      return {
+        ...o,
+        status: 'Borrowed',
+        dueDate: extendedDue,
+        renewalsLeft: Math.max(0, (o.renewalsLeft ?? 1) - 1),
+        trackingSteps: [
+          ...(o.trackingSteps || []),
+          `Renewed for 14 days — new due date ${extendedDue}`,
+        ],
+      };
+    });
+    db[key] = { ...record, orders: nextOrders };
+    saveDatabase(db);
+    return nextOrders;
+  },
+
+  async returnOrder(email, orderId) {
+    await delay(200);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Session expired.');
+
+    const todayLabel = formatOffsetDate(0).label;
+    const nextOrders = (record.orders || []).map((o) => {
+      if (o.id !== orderId) return o;
+      return {
+        ...o,
+        status: 'Returned',
+        returnedDate: todayLabel,
+        trackingSteps: [
+          ...(o.trackingSteps || []),
+          `Return scheduled & logged on ${todayLabel}`,
+        ],
+      };
+    });
+    db[key] = { ...record, orders: nextOrders };
+    saveDatabase(db);
+    return nextOrders;
+  },
+
+  async removeFromWishlist(email, bookId) {
+    await delay(140);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Session expired.');
+
+    const nextWishlist = (record.wishlist || []).filter((item) => item.id !== bookId);
+    db[key] = { ...record, wishlist: nextWishlist };
+    saveDatabase(db);
+    return nextWishlist;
+  },
+
+  async loadSampleDataForUser(email) {
+    await delay(220);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Session expired.');
+    const demo = createDemoAccountData();
+    db[key] = {
+      ...record,
+      bookings: demo.bookings,
+      orders: demo.orders,
+      wishlist: demo.wishlist,
+    };
+    saveDatabase(db);
+    return {
+      bookings: demo.bookings,
+      orders: demo.orders,
+      wishlist: demo.wishlist,
+    };
+  },
+};

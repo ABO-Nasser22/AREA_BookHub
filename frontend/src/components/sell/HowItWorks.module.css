@@ -1,0 +1,343 @@
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 52px;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.blockHeader {
+  max-width: 640px;
+}
+
+.kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--area-amber-dark);
+}
+
+.blockTitle {
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.blockSub {
+  margin-top: 6px;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: var(--area-text-medium);
+}
+
+.stepsGrid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .stepsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .stepsGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.stepCard {
+  padding: 24px;
+  border-radius: var(--area-radius-card);
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  box-shadow: var(--area-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.stepCard:hover {
+  transform: translateY(-2px);
+  border-color: var(--area-border-accent);
+}
+
+.stepTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stepIcon {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--area-sage-pale);
+  color: var(--area-sage-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stepNum {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--area-text-muted);
+}
+
+.cardTitle {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.cardDesc {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--area-text-medium);
+}
+
+.benefitsGrid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 700px) {
+  .benefitsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .benefitsGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.benefitCard {
+  padding: 20px;
+  border-radius: 20px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.benefitIcon {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--area-bg-beige);
+  color: var(--area-amber-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.benefitTitle {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--area-text-primary);
+  margin-bottom: 4px;
+}
+
+.guidelinesGrid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 780px) {
+  .guidelinesGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.guideCard {
+  padding: 24px;
+  border-radius: var(--area-radius-card);
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  box-shadow: var(--area-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guideAccept {
+  border-color: var(--area-status-confirmed-border);
+}
+
+.guideReject {
+  border-color: var(--area-status-danger-border);
+}
+
+.guideHeading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.guideAccept .guideHeading {
+  color: var(--area-status-confirmed-text);
+}
+
+.guideReject .guideHeading {
+  color: var(--area-status-danger-text);
+}
+
+.guideList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guideList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--area-text-primary);
+}
+
+.guideAccept .guideList svg {
+  color: var(--area-sage-dark);
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.guideReject .guideList svg {
+  color: var(--area-status-danger-text);
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.faqList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.faqItem {
+  border-radius: 18px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  overflow: hidden;
+}
+
+.faqTrigger {
+  width: 100%;
+  padding: 18px 22px;
+  border: none;
+  background: transparent;
+  color: var(--area-text-primary);
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-weight: 700;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.faqTrigger:hover {
+  background: var(--area-bg-soft);
+}
+
+.faqChevron {
+  color: var(--area-text-medium);
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.faqChevronOpen {
+  transform: rotate(180deg);
+}
+
+.faqPanel {
+  padding: 0 22px 18px;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--area-text-medium);
+}
+
+.ctaBanner {
+  padding: 32px 28px;
+  border-radius: 26px;
+  background: var(--area-gradient-signature);
+  color: var(--area-signature-ink);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  box-shadow: var(--area-shadow-card);
+}
+
+@media (min-width: 768px) {
+  .ctaBanner {
+    padding: 38px 42px;
+  }
+}
+
+.ctaContent {
+  max-width: 620px;
+}
+
+.ctaTitle {
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 3vw, 2.2rem);
+  font-weight: 700;
+  color: var(--area-signature-ink);
+}
+
+.ctaSub {
+  margin-top: 6px;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: var(--area-signature-ink);
+}
+
+.ctaBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--area-signature-btn-bg);
+  color: var(--area-signature-btn-text);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.ctaBtn:hover {
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+}

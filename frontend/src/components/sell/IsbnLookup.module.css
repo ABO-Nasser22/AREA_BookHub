@@ -1,0 +1,223 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.lookupBox {
+  padding: 18px;
+  border-radius: var(--area-radius-inner);
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lookupLabel {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--area-text-secondary);
+}
+
+.lookupRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.input {
+  flex: 1;
+  min-width: 190px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--area-amber);
+  box-shadow: var(--area-focus-ring);
+}
+
+.lookupBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: none;
+  background: var(--area-gradient-amber);
+  color: var(--area-text-inverse);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lookupBtn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.sampleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sampleLabel {
+  font-size: 0.76rem;
+  color: var(--area-text-muted);
+}
+
+.sampleChip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-secondary);
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sampleChip:hover {
+  background: var(--area-bg-beige);
+  color: var(--area-text-primary);
+}
+
+.feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.feedbackSuccess {
+  background: var(--area-status-confirmed-bg);
+  color: var(--area-status-confirmed-text);
+}
+
+.feedbackInfo {
+  background: var(--area-status-info-bg);
+  color: var(--area-status-info-text);
+}
+
+.feedbackError {
+  background: var(--area-status-danger-bg);
+  color: var(--area-status-danger-text);
+}
+
+.manualGrid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .manualGrid {
+    grid-template-columns: 1.35fr 0.65fr;
+    align-items: start;
+  }
+}
+
+.fieldsCol {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.twoCol {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 520px) {
+  .twoCol {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--area-text-secondary);
+}
+
+.field input {
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+  font-weight: 400;
+}
+
+.field input:focus {
+  outline: none;
+  border-color: var(--area-amber);
+  box-shadow: var(--area-focus-ring);
+}
+
+.errorText {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--area-status-danger-text);
+}
+
+.previewBox {
+  display: flex;
+  justify-content: center;
+}
+
+.coverImg {
+  width: 146px;
+  height: 210px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid var(--area-border);
+  box-shadow: var(--area-shadow-card);
+}
+
+.coverPlaceholder {
+  width: 100%;
+  max-width: 180px;
+  min-height: 210px;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--area-border);
+  background: var(--area-gradient-brown);
+  color: var(--area-text-inverse);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  box-shadow: var(--area-shadow-card);
+}
+
+.previewTitle {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.previewAuthor {
+  font-size: 0.78rem;
+  color: var(--area-brown-pale);
+}

@@ -263,6 +263,28 @@
   font-weight: 600;
 }
 
+.sellShortcut {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  color: var(--area-text-medium);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+
+.sellShortcut:hover {
+  border-color: var(--area-amber);
+  background: var(--area-bg-beige);
+  color: var(--area-amber-dark);
+}
+
 .bookTitle {
   margin-top: 12px;
   font-family: var(--font-display);

@@ -1,7 +1,18 @@
-import { useEffect, useState } from 'react';
-import { Moon, ShoppingBag, Sun, User } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  BookOpen,
+  CalendarCheck,
+  ChevronDown,
+  LogOut,
+  Moon,
+  ShoppingBag,
+  Sun,
+  Tag,
+  User,
+} from 'lucide-react';
 import areaLogo from '../assets/area-logo.jpg';
 import { useArea } from '../context/AreaContext';
+import { useAuth } from '../context/AuthContext';
 import { Link, useRouter } from '../context/RouterContext';
 import styles from './Navbar.module.css';
 
@@ -10,12 +21,16 @@ const NAV_LINKS = [
   { to: '/books', label: 'Books' },
   { to: '/reading-spaces', label: 'Reading Spaces' },
   { to: '/hobby-hub', label: 'Hobby Hub' },
+  { to: '/sell', label: 'Sell a Book' },
 ];
 
 export default function Navbar() {
-  const { pathname } = useRouter();
-  const { cartCount, theme, toggleTheme } = useArea();
+  const { pathname, navigate } = useRouter();
+  const { cartCount, theme, toggleTheme, notify } = useArea();
+  const { user, initials, isAuthenticated, signOut } = useAuth();
   const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
 
   const isHome = pathname === '/';
 
@@ -26,9 +41,48 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const handleOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [menuOpen]);
+
+  const handleSignOut = async () => {
+    setMenuOpen(false);
+    await signOut();
+    notify('Signed out of AREA');
+    if (pathname.startsWith('/account')) {
+      navigate('/account');
+    }
+  };
+
   const transparent = isHome && !scrolled;
 
-  const isActive = (to) => (to === '/' ? pathname === '/' : pathname.startsWith(to));
+  const isActive = (to) => {
+    if (to === '/') return pathname === '/';
+    if (to === '/sell') {
+      return pathname.startsWith('/sell');
+    }
+    return pathname.startsWith(to);
+  };
 
   return (
     <header
@@ -116,9 +170,109 @@ export default function Navbar() {
             <span>Account</span>
           </Link>
 
-          <Link to="/auth?mode=signup" className={styles.signUpBtn}>
-            Sign Up
-          </Link>
+          {isAuthenticated ? (
+            <div className={styles.userMenuWrap} ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                aria-label="Open user menu"
+                className={`${styles.userTrigger} ${
+                  transparent ? styles.userTriggerLight : ''
+                }`}
+              >
+                {user?.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    className={styles.userAvatarImg}
+                  />
+                ) : (
+                  <span
+                    className={`${styles.userInitials} ${
+                      styles[`tone_${user?.avatarColor || 'sage'}`]
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {initials}
+                  </span>
+                )}
+                <span className={styles.userName}>{user?.name?.split(' ')[0]}</span>
+                <ChevronDown
+                  size={14}
+                  className={`${styles.chevron} ${menuOpen ? styles.chevronOpen : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account menu"
+                  className={styles.dropdown}
+                >
+                  <div className={styles.dropdownHeader}>
+                    <p className={styles.dropdownName}>{user?.name}</p>
+                    <p className={styles.dropdownEmail}>{user?.email}</p>
+                  </div>
+
+                  <Link
+                    to="/account"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className={styles.dropdownItem}
+                  >
+                    <User size={15} aria-hidden="true" />
+                    <span>My Account</span>
+                  </Link>
+                  <Link
+                    to="/account/bookings"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className={styles.dropdownItem}
+                  >
+                    <CalendarCheck size={15} aria-hidden="true" />
+                    <span>My Bookings</span>
+                  </Link>
+                  <Link
+                    to="/account/orders"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className={styles.dropdownItem}
+                  >
+                    <BookOpen size={15} aria-hidden="true" />
+                    <span>My Orders</span>
+                  </Link>
+                  <Link
+                    to="/account/sales"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className={styles.dropdownItem}
+                  >
+                    <Tag size={15} aria-hidden="true" />
+                    <span>My Listings</span>
+                  </Link>
+
+                  <div className={styles.dropdownDivider} />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleSignOut}
+                    className={`${styles.dropdownItem} ${styles.dropdownSignOut}`}
+                  >
+                    <LogOut size={15} aria-hidden="true" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link to="/auth?mode=signup" className={styles.signUpBtn}>
+              Sign Up
+            </Link>
+          )}
         </div>
       </div>
     </header>

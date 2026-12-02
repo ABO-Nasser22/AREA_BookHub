@@ -36,7 +36,7 @@
 
   /* Baby Blue — special accents used sparingly */
   --area-blue-dark: #4D91DB;
-  --area-blue-medium: #6BADED;
+  --area-blue-medium: #6BADEB;
   --area-blue: #8EC5FF;
   --area-blue-light: #B6DCFF;
   --area-blue-pale: #E3F3FF;
@@ -47,6 +47,25 @@
   --area-border-soft: #F2E8DA;
   --area-border-accent: #A17A5C;
 
+  /* Semantic status badge & feedback tokens (WCAG AA compliant) */
+  --area-status-confirmed-bg: #DCE7CE;
+  --area-status-confirmed-text: #3F5530;
+  --area-status-confirmed-border: #A8BF8D;
+
+  --area-status-pending-bg: #F6D1A2;
+  --area-status-pending-text: #5A3E2B;
+  --area-status-pending-border: #E9A14B;
+
+  --area-status-danger-bg: #F5DDD6;
+  --area-status-danger-text: #842B20;
+  --area-status-danger-border: #D9A497;
+  --area-danger: #9B3629;
+  --area-danger-hover: #7D281D;
+
+  --area-status-info-bg: #E3F3FF;
+  --area-status-info-text: #22548A;
+  --area-status-info-border: #8EC5FF;
+
   /* Official AREA Gradients */
   --area-gradient-sage: linear-gradient(135deg, #526B40 0%, #DCE7CE 100%);
   --area-gradient-brown: linear-gradient(135deg, #3B2418 0%, #D9B99A 100%);
@@ -55,6 +74,26 @@
   --area-gradient-cream: linear-gradient(160deg, #FCF9F4 0%, #F2E8DA 60%, #DCCBB5 100%);
   --area-gradient-blue: linear-gradient(135deg, #4D91DB 0%, #E3F3FF 100%);
   --area-gradient-signature: linear-gradient(90deg, #87A96B 0%, #D5851F 100%);
+  --area-gradient-reader-card: linear-gradient(135deg, #3B2418 0%, #526B40 52%, #B86C17 100%);
+
+  /* Elevation, radii, focus, and loading skeletons */
+  --area-shadow-card: 0 10px 28px -12px rgba(59, 36, 24, 0.12);
+  --area-shadow-card-hover: 0 14px 34px -12px rgba(59, 36, 24, 0.18);
+  --area-shadow-amber: 0 8px 22px -6px rgba(184, 108, 23, 0.45);
+  --area-focus-ring: 0 0 0 3px rgba(213, 133, 31, 0.36);
+  --area-radius-card: 24px;
+  --area-radius-inner: 16px;
+  --area-skeleton-base: #E9DCCB;
+  --area-skeleton-highlight: #F7F1E8;
+  --area-backdrop: rgba(20, 12, 7, 0.64);
+  --area-reader-orb: radial-gradient(circle, rgba(246, 209, 162, 0.28) 0%, rgba(135, 169, 107, 0.08) 55%, transparent 75%);
+  --area-reader-pill-bg: rgba(20, 12, 7, 0.28);
+  --area-reader-pill-hover: rgba(20, 12, 7, 0.45);
+  --area-reader-pill-border: rgba(252, 249, 244, 0.3);
+  --area-reader-divider: rgba(252, 249, 244, 0.18);
+  --area-signature-ink: #3B2418;
+  --area-signature-btn-bg: #3B2418;
+  --area-signature-btn-text: #FCF9F4;
 
   /* Typography */
   --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
@@ -65,23 +104,47 @@
 }
 
 :root[data-theme='dark'] {
-  --area-bg-soft: #140e0a;
-  --area-bg: #1c140e;
-  --area-bg-white: #231912;
-  --area-bg-beige: #2f2219;
-  --area-bg-dark-cream: #3b2b20;
+  --area-bg-soft: #140E0B;
+  --area-bg: #19110D;
+  --area-bg-white: #1E1511;
+  --area-bg-beige: #2B1F18;
+  --area-bg-dark-cream: #3B2418;
 
-  --area-text-primary: #F7F1E8;
+  --area-text-primary: #FCF9F4;
   --area-text-secondary: #E9DCCB;
-  --area-text-medium: #CBB8A2;
-  --area-text-muted: #A18A73;
+  --area-text-medium: #D9B99A;
+  --area-text-muted: #B8987D;
 
-  --area-border: #3d2d22;
-  --area-border-soft: #2e2118;
-  --area-border-dark: #543e30;
-  --area-border-accent: #8b674c;
+  --area-border: #3B2B21;
+  --area-border-soft: #2B1F18;
+  --area-border-dark: #543E30;
+  --area-border-accent: #A17A5C;
 
   --area-amber-dark: #E9A14B;
-  --area-sage-pale: #26331e;
-  --area-sage-dark: #A8C790;
+  --area-sage-pale: #24331C;
+  --area-sage-dark: #B5D49B;
+
+  --area-status-confirmed-bg: #22331A;
+  --area-status-confirmed-text: #BCE09E;
+  --area-status-confirmed-border: #526B40;
+
+  --area-status-pending-bg: #3D2811;
+  --area-status-pending-text: #F6D1A2;
+  --area-status-pending-border: #9B5B12;
+
+  --area-status-danger-bg: #3C1D18;
+  --area-status-danger-text: #F5BEB5;
+  --area-status-danger-border: #7D362B;
+  --area-danger: #E07A6B;
+  --area-danger-hover: #F09487;
+
+  --area-status-info-bg: #162B42;
+  --area-status-info-text: #B6DCFF;
+  --area-status-info-border: #4D91DB;
+
+  --area-shadow-card: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+  --area-shadow-card-hover: 0 16px 38px -12px rgba(0, 0, 0, 0.7);
+  --area-shadow-amber: 0 8px 24px -6px rgba(213, 133, 31, 0.35);
+  --area-skeleton-base: #2B1F18;
+  --area-skeleton-highlight: #3B2B21;
 }

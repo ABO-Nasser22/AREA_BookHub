@@ -91,14 +91,24 @@
   margin-bottom: 2px;
 }
 
-.link {
+.link,
+.linkButton {
   font-size: 0.875rem;
   color: var(--area-text-medium);
   text-decoration: none;
   transition: color 0.15s ease;
 }
 
-.link:hover {
+.linkButton {
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.link:hover,
+.linkButton:hover {
   color: var(--area-amber-dark);
 }
 

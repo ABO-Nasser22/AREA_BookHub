@@ -1,0 +1,142 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.legend {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--area-text-secondary);
+  margin-bottom: 10px;
+}
+
+.gradeGrid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 600px) {
+  .gradeGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.gradeCard {
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.gradeCard:hover {
+  border-color: var(--area-border-accent);
+}
+
+.gradeSelected {
+  border-color: var(--area-amber);
+  background: var(--area-bg-beige);
+  box-shadow: var(--area-focus-ring);
+}
+
+.gradeTitle {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.gradeDesc {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--area-text-medium);
+}
+
+.metaGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 600px) {
+  .metaGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--area-text-secondary);
+}
+
+.field input,
+.field select,
+.field textarea {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+  font-weight: 400;
+}
+
+.field input,
+.field select {
+  min-height: 44px;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--area-amber);
+  box-shadow: var(--area-focus-ring);
+}
+
+.flagGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.flagChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  font-size: 0.8rem;
+  color: var(--area-text-primary);
+  cursor: pointer;
+}
+
+.flagChip input {
+  accent-color: var(--area-amber);
+}
+
+.errorText {
+  margin-top: 4px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--area-status-danger-text);
+}

@@ -1,8 +1,22 @@
 import areaLogo from '../assets/area-logo.jpg';
-import { Link } from '../context/RouterContext';
+import { useArea } from '../context/AreaContext';
+import { useAuth } from '../context/AuthContext';
+import { Link, useRouter } from '../context/RouterContext';
 import styles from './Footer.module.css';
 
 export default function Footer() {
+  const { isAuthenticated, signOut } = useAuth();
+  const { notify } = useArea();
+  const { pathname, navigate } = useRouter();
+
+  const handleSignOut = async () => {
+    await signOut();
+    notify('Signed out of AREA');
+    if (pathname.startsWith('/account')) {
+      navigate('/account');
+    }
+  };
+
   return (
     <footer className={styles.footer}>
       <div className={styles.inner}>
@@ -39,15 +53,27 @@ export default function Footer() {
             <Link to="/books?tab=read" className={styles.link}>Read Online</Link>
             <Link to="/books?tab=buy" className={styles.link}>Buy Books</Link>
             <Link to="/books?tab=borrow" className={styles.link}>Borrow &amp; Reserve</Link>
-            <Link to="/sell-a-book" className={styles.link}>Sell Your Books</Link>
+            <Link to="/sell" className={styles.link}>Sell Your Books</Link>
           </div>
 
           <div className={styles.linkGroup}>
             <h3 className={styles.groupTitle}>Account</h3>
             <Link to="/cart" className={styles.link}>Cart</Link>
             <Link to="/account" className={styles.link}>My Account</Link>
-            <Link to="/auth?mode=signin" className={styles.link}>Sign In</Link>
-            <Link to="/auth?mode=signup" className={styles.link}>Sign Up</Link>
+            {isAuthenticated ? (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className={styles.linkButton}
+              >
+                Sign Out
+              </button>
+            ) : (
+              <>
+                <Link to="/auth?mode=signin" className={styles.link}>Sign In</Link>
+                <Link to="/auth?mode=signup" className={styles.link}>Sign Up</Link>
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -60,7 +60,7 @@ const SERVICES = [
   {
     title: 'Sell Your Books',
     description: 'List books for sale with your price, description, and condition.',
-    to: '/sell-a-book',
+    to: '/sell',
     icon: Tag,
     tone: 'amber',
     cta: 'List a book',

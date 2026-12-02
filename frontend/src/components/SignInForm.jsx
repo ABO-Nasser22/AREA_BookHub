@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useArea } from '../context/AreaContext';
+import { useAuth } from '../context/AuthContext';
+import { useRouter } from '../context/RouterContext';
 import styles from './AuthForms.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -8,11 +11,15 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Enter the library, and Request a reader's card (no User type selector).
  */
 export default function SignInForm({ onSwitchToSignUp }) {
+  const { signIn } = useAuth();
+  const { notify } = useArea();
+  const { searchParams, navigate } = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState({});
   const [statusMessage, setStatusMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [showForgotNote, setShowForgotNote] = useState(false);
 
   const validate = () => {
@@ -35,17 +42,27 @@ export default function SignInForm({ onSwitchToSignUp }) {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setStatusMessage('');
 
     if (!validate()) return;
 
-    setStatusMessage(
-      `Sign-in form validated for ${email.trim()}${
-        rememberMe ? ' (Remember me enabled)' : ''
-      }. Authentication is a front-end experience and is not connected to a backend yet.`
-    );
+    setSubmitting(true);
+    try {
+      const account = await signIn({ email: email.trim(), password });
+      notify(`Welcome back, ${account.name}`);
+      const rawRedirect = searchParams.get('redirect');
+      const target =
+        rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+          ? rawRedirect
+          : '/account';
+      navigate(target);
+    } catch (err) {
+      setStatusMessage(err.message || 'Sign-in failed. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -144,8 +161,8 @@ export default function SignInForm({ onSwitchToSignUp }) {
         </p>
       )}
 
-      <button type="submit" className={styles.primaryBtn}>
-        Enter the library
+      <button type="submit" disabled={submitting} className={styles.primaryBtn}>
+        {submitting ? 'Entering the library…' : 'Enter the library'}
       </button>
 
       <p className={styles.switchRow}>

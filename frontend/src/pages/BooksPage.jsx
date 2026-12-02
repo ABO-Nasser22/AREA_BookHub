@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BookMarked, BookOpen, Search, ShoppingBag, X } from 'lucide-react';
+import { BookMarked, BookOpen, Search, ShoppingBag, Tag, X } from 'lucide-react';
 import { useArea } from '../context/AreaContext';
-import { useRouter } from '../context/RouterContext';
+import { Link, useRouter } from '../context/RouterContext';
 import { BOOK_CATEGORIES, BOOKS } from '../data/catalog';
 import styles from './BooksPage.module.css';
 
@@ -226,6 +226,13 @@ export default function BooksPage() {
                   {mode === 'buy' && book.condition && (
                     <span className={styles.conditionBadge}>{book.condition}</span>
                   )}
+                  <Link
+                    to={`/sell/new?title=${encodeURIComponent(book.title)}&author=${encodeURIComponent(book.author)}&category=${encodeURIComponent(book.category)}`}
+                    className={styles.sellShortcut}
+                  >
+                    <Tag size={11} aria-hidden="true" />
+                    <span>Sell this book</span>
+                  </Link>
                 </div>
 
                 <h2 className={styles.bookTitle}>{book.title}</h2>

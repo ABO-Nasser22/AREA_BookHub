@@ -1,0 +1,125 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mobileBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+}
+
+@media (min-width: 760px) {
+  .mobileBar {
+    display: none;
+  }
+}
+
+.mobileCounter {
+  font-weight: 700;
+  color: var(--area-amber-dark);
+}
+
+.mobileLabel {
+  font-weight: 600;
+  color: var(--area-text-primary);
+}
+
+.track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--area-bg-beige);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--area-gradient-signature);
+  transition: width 0.25s ease;
+}
+
+.list {
+  display: none;
+  list-style: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 760px) {
+  .list {
+    display: grid;
+  }
+}
+
+.item {
+  min-width: 0;
+}
+
+.stepBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--area-text-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: default;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.stepBtn:not(:disabled) {
+  cursor: pointer;
+}
+
+.stepBtn:not(:disabled):hover {
+  background: var(--area-bg-soft);
+}
+
+.stepCurrent {
+  background: var(--area-bg-beige);
+  border-color: var(--area-border-accent);
+  color: var(--area-text-primary);
+  font-weight: 700;
+}
+
+.stepDone {
+  color: var(--area-text-secondary);
+}
+
+.circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--area-bg-beige);
+  color: var(--area-text-secondary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.stepCurrent .circle {
+  background: var(--area-gradient-amber);
+  color: var(--area-text-inverse);
+}
+
+.stepDone .circle {
+  background: var(--area-status-confirmed-bg);
+  color: var(--area-status-confirmed-text);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

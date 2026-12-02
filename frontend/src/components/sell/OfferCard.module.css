@@ -1,0 +1,90 @@
+.box {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--area-status-info-border);
+  background: var(--area-status-info-bg);
+  color: var(--area-status-info-text);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.amount {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.unit {
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.note {
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.compareRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.76rem;
+  opacity: 0.9;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.acceptBtn,
+.declineBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.acceptBtn {
+  border: none;
+  background: var(--area-sage-dark);
+  color: var(--area-text-inverse);
+}
+
+.acceptBtn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.declineBtn {
+  border: 1px solid var(--area-status-danger-border);
+  background: var(--area-bg-white);
+  color: var(--area-status-danger-text);
+}
+
+.declineBtn:hover:not(:disabled) {
+  background: var(--area-status-danger-bg);
+}

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import { useArea } from '../context/AreaContext';
+import { useAuth } from '../context/AuthContext';
+import { useRouter } from '../context/RouterContext';
 import styles from './AuthForms.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -16,6 +19,9 @@ const USER_TYPES = [
  * AREA User Type selector dropdown.
  */
 export default function SignUpForm({ onSwitchToSignIn }) {
+  const { signUp } = useAuth();
+  const { notify } = useArea();
+  const { searchParams, navigate } = useRouter();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -24,6 +30,7 @@ export default function SignUpForm({ onSwitchToSignIn }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [errors, setErrors] = useState({});
   const [statusMessage, setStatusMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const dropdownRef = useRef(null);
 
@@ -83,17 +90,34 @@ export default function SignUpForm({ onSwitchToSignIn }) {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setStatusMessage('');
 
     if (!validate()) return;
 
-    setStatusMessage(
-      `Reader's card application validated for ${fullName.trim()} (${
-        selectedOption?.label ?? userType
-      }). Registration is a front-end preview and is not connected to a backend yet.`
-    );
+    setSubmitting(true);
+    try {
+      const account = await signUp({
+        name: fullName.trim(),
+        email: email.trim(),
+        password,
+        userType,
+      });
+      notify(`Welcome to AREA, ${account.name}!`);
+      const rawRedirect = searchParams.get('redirect');
+      const target =
+        rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+          ? rawRedirect
+          : '/account';
+      navigate(target);
+    } catch (err) {
+      setStatusMessage(
+        err.message || 'Could not create reader card. Please try again.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -293,8 +317,8 @@ export default function SignUpForm({ onSwitchToSignIn }) {
         </p>
       )}
 
-      <button type="submit" className={styles.primaryBtn}>
-        Request reader&apos;s card
+      <button type="submit" disabled={submitting} className={styles.primaryBtn}>
+        {submitting ? "Creating reader's card…" : "Request reader's card"}
       </button>
 
       <p className={styles.switchRow}>

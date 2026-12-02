@@ -1,0 +1,172 @@
+.primaryCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: none;
+  background: var(--area-gradient-amber);
+  color: var(--area-text-inverse);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--area-shadow-amber);
+}
+
+.primaryCta:hover {
+  filter: brightness(1.06);
+}
+
+.summaryGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .summaryGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.statCard {
+  padding: 18px 20px;
+  border-radius: 20px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  box-shadow: var(--area-shadow-card);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.statCardHighlight {
+  border-color: var(--area-status-confirmed-border);
+  background: var(--area-status-confirmed-bg);
+  color: var(--area-status-confirmed-text);
+}
+
+.statIcon {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--area-bg-beige);
+  color: var(--area-amber-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.statCardHighlight .statIcon {
+  background: var(--area-bg-white);
+  color: var(--area-sage-dark);
+}
+
+.statLabel {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--area-text-medium);
+}
+
+.statCardHighlight .statLabel {
+  color: var(--area-status-confirmed-text);
+}
+
+.statValue {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.statCardHighlight .statValue {
+  color: var(--area-status-confirmed-text);
+}
+
+.listCard {
+  padding: 22px;
+  border-radius: var(--area-radius-card);
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  box-shadow: var(--area-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.controlsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tabBar {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+}
+
+.tabBtn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--area-text-secondary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabBtnActive {
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  box-shadow: var(--area-shadow-card);
+}
+
+.searchWrap {
+  position: relative;
+  width: 100%;
+  max-width: 280px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--area-text-muted);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  height: 40px;
+  padding: 0 14px 0 36px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+  font-size: 0.84rem;
+}
+
+.searchInput:focus {
+  outline: none;
+  border-color: var(--area-amber);
+  box-shadow: var(--area-focus-ring);
+}
+
+.listStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}

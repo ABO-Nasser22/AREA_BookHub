@@ -1,0 +1,206 @@
+.authPage {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 108px 16px 48px;
+}
+
+@media (min-width: 640px) {
+  .authPage {
+    padding: 120px 24px 56px;
+  }
+}
+
+.topGrid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 820px) {
+  .topGrid {
+    grid-template-columns: 1.25fr 0.75fr;
+    align-items: start;
+  }
+}
+
+.cardCol,
+.wishlistCol {
+  min-width: 0;
+}
+
+.cardPageGrid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 860px) {
+  .cardPageGrid {
+    grid-template-columns: 1.15fr 0.85fr;
+    align-items: start;
+  }
+}
+
+.sectionCard {
+  padding: 24px;
+  border-radius: var(--area-radius-card);
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  box-shadow: var(--area-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sectionTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.sectionSub {
+  margin-top: 2px;
+  font-size: 0.85rem;
+  color: var(--area-text-medium);
+}
+
+.sectionActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.textLink {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--area-amber-dark);
+  text-decoration: none;
+}
+
+.textLink:hover {
+  text-decoration: underline;
+}
+
+.primaryCta,
+.secondaryCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.16s ease, filter 0.16s ease, background-color 0.16s ease;
+}
+
+.primaryCta {
+  border: none;
+  background: var(--area-gradient-amber);
+  color: var(--area-text-inverse);
+  box-shadow: var(--area-shadow-amber);
+}
+
+.primaryCta:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.secondaryCta {
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+}
+
+.secondaryCta:hover {
+  background: var(--area-bg-beige);
+}
+
+.tabBar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  width: fit-content;
+}
+
+.tabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--area-text-secondary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.tabBtn:hover {
+  color: var(--area-text-primary);
+}
+
+.tabBtnActive {
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  box-shadow: var(--area-shadow-card);
+}
+
+.tabCount {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--area-bg-beige);
+  color: var(--area-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.listStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.infoList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.infoList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--area-text-medium);
+}
+
+.infoList li svg {
+  color: var(--area-sage-dark);
+  margin-top: 3px;
+  flex-shrink: 0;
+}
