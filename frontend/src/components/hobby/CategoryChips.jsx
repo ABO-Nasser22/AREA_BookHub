@@ -1,13 +1,10 @@
 import {
-  Camera,
   Feather,
-  Languages,
   Palette,
   PenTool,
   Puzzle,
   Scissors,
   Sparkles,
-  Sun,
 } from 'lucide-react';
 import { HOBBY_CATEGORIES } from '../../data/hobbyData';
 import styles from './CategoryChips.module.css';
@@ -18,14 +15,11 @@ const ICON_MAP = {
   Palette,
   PenTool,
   Puzzle,
-  Camera,
   Feather,
-  Languages,
-  Sun,
 };
 
 /**
- * Clickable hobby category chip bar.
+ * Clickable ERD Hobby_Category filter chip bar.
  */
 export default function CategoryChips({
   selectedCategory = 'All',
@@ -43,23 +37,23 @@ export default function CategoryChips({
             selectedCategory === 'All' ? styles.chipActive : ''
           }`}
         >
-          <span>All Hobbies</span>
+          <span>All Categories</span>
         </button>
       )}
 
       {HOBBY_CATEGORIES.map((cat) => {
         const Icon = ICON_MAP[cat.icon] || Sparkles;
-        const active = selectedCategory === cat.id;
+        const active = selectedCategory === cat.Category_ID;
         return (
           <button
-            key={cat.id}
+            key={cat.Category_ID}
             type="button"
-            onClick={() => onSelect?.(cat.id)}
+            onClick={() => onSelect?.(cat.Category_ID)}
             aria-pressed={active}
             className={`${styles.chip} ${active ? styles.chipActive : ''}`}
           >
             <Icon size={14} aria-hidden="true" />
-            <span>{cat.label}</span>
+            <span>{cat.Name}</span>
           </button>
         );
       })}

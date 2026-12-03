@@ -1,706 +1,296 @@
-import { BOOKS } from '../data/catalog';
-
-const SELL_DB_KEY = 'area_sell_listings_v1';
-const SELL_DRAFT_KEY = 'area_sell_draft_v1';
-
 /**
- * @typedef {'Submitted' | 'Under Review' | 'Offer Ready' | 'Accepted' | 'Shipped/Received' | 'Paid' | 'Rejected' | 'Cancelled'} ListingStatus
- * @typedef {'Like New' | 'Very Good' | 'Good' | 'Acceptable'} BookCondition
- * @typedef {'cash' | 'credit'} PayoutType
- * @typedef {'dropoff' | 'pickup' | 'mail'} DeliveryMethod
+ * ERD-aligned Sell a Book Service Layer.
+ *
+ * A Client (acting as Provider with type = 'user') creates/updates/deletes a Listed_Book
+ * associated with a Book and Book_Category.
+ *
+ * Removed non-ERD constructs:
+ * - ISBN lookup fields / external ISBN search
+ * - Counter-offer negotiation (Offer, Offer Ready, Accept/Decline)
+ * - Payout method choice & +15% Store Credit Bonus
+ * - Multi-photo upload (ListingPhoto)
+ * - Delivery options & printable shipping labels
+ * - Stored SellerSummary aggregates (replaced with derived read-only counts)
  */
 
-/**
- * @typedef {Object} Offer
- * @property {string} id
- * @property {number} cashAmount
- * @property {number} creditAmount
- * @property {string} reviewerNote
- * @property {string} expiresAt
- * @property {'accepted' | 'declined'} [decision]
- * @property {string} [respondedAt]
- */
+import { BOOK_CATEGORIES, BOOKS } from '../data/catalog.js';
+import { getTodayIso } from '../utils/clock.js';
 
-/**
- * @typedef {Object} ListingPhoto
- * @property {string} id
- * @property {string} name
- * @property {string} dataUrl
- */
+const SELL_DB_KEY = 'area_listed_books_user_erd_v1';
+const SELL_DRAFT_KEY = 'area_sell_draft_erd_v1';
 
-/**
- * @typedef {Object} Listing
- * @property {string} id
- * @property {string} referenceCode
- * @property {string} sellerEmail
- * @property {string} isbn
- * @property {string} title
- * @property {string} author
- * @property {string} publisher
- * @property {string} publishYear
- * @property {string} coverUrl
- * @property {string} coverTone
- * @property {string} coverAccent
- * @property {BookCondition} condition
- * @property {string} language
- * @property {string} edition
- * @property {string} category
- * @property {number} quantity
- * @property {string[]} damageFlags
- * @property {string} damageNotes
- * @property {ListingPhoto[]} photos
- * @property {number} askingPrice
- * @property {{ min: number, max: number, recommended: number }} suggestedRange
- * @property {PayoutType} payoutType
- * @property {number} creditBonusPercent
- * @property {DeliveryMethod} deliveryMethod
- * @property {string} branchName
- * @property {string} address
- * @property {string} phone
- * @property {string} pickupSlot
- * @property {ListingStatus} status
- * @property {string} submittedAt
- * @property {string} updatedAt
- * @property {Offer} [offer]
- */
+const delay = (ms = 140) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * @typedef {Object} SellerSummary
- * @property {number} totalBooksSold
- * @property {number} totalEarned
- * @property {number} storeCreditBalance
- * @property {number} activeCount
- * @property {number} offerReadyCount
- */
+export const LISTED_BOOK_STATUSES = ['Available', 'Paused', 'Out of Stock'];
 
-export const CREDIT_BONUS_PERCENT = 15;
-
-export const CONDITION_GRADES = [
-  {
-    value: 'Like New',
-    summary: 'Crisp spine, clean pages, looks unread.',
-    multiplier: 1.25,
-  },
-  {
-    value: 'Very Good',
-    summary: 'Light shelf wear, no markings or torn pages.',
-    multiplier: 1.0,
-  },
-  {
-    value: 'Good',
-    summary: 'Gentle reading wear, intact binding, clean margins.',
-    multiplier: 0.78,
-  },
-  {
-    value: 'Acceptable',
-    summary: 'Readable copy with noticeable wear or light notes.',
-    multiplier: 0.55,
-  },
-];
-
-export const DAMAGE_FLAGS = [
-  'Light pencil notes or highlighting',
-  'Minor spine crease',
-  'Corner or cover scuffing',
-  'Previous owner inscription',
-  'Water ripple on edge',
-  'Missing dust jacket',
-];
-
-export const SELL_CATEGORIES = [
-  'Fiction',
-  'Novels',
-  'Science',
-  'Academic',
-  'Art & Craft',
-  'Magazines',
-  'Poetry & Essays',
-  'Biography',
-];
-
-export const AREA_DROPOFF_BRANCHES = [
-  'Central Oakwood Library — 214 Elmwood Ave',
-  'Riverside Mezzanine Reading Hub — 88 Canal Walk',
-  'Old Town Heritage Archive — 17 Lantern Square',
-  'Cedar Lane Community Study — 402 Cedar Lane',
-];
-
-export const PICKUP_TIME_SLOTS = [
-  'Morning (9:00 AM – 12:00 PM)',
-  'Midday (12:00 PM – 3:00 PM)',
-  'Afternoon (3:00 PM – 6:00 PM)',
-  'Evening (6:00 PM – 8:00 PM)',
-];
-
-const SAMPLE_ISBN_CATALOG = {
-  '9780143127741': {
-    isbn: '9780143127741',
-    title: 'Everything I Never Told You',
-    author: 'Celeste Ng',
-    publisher: 'Penguin Books',
-    publishYear: '2015',
-    category: 'Fiction',
-    coverUrl: '',
-  },
-  '9780062316097': {
-    isbn: '9780062316097',
-    title: 'Sapiens: A Brief History of Humankind',
-    author: 'Yuval Noah Harari',
-    publisher: 'Harper Perennial',
-    publishYear: '2015',
-    category: 'Science',
-    coverUrl: '',
-  },
-  '9780385534260': {
-    isbn: '9780385534260',
-    title: 'The Night Circus',
-    author: 'Erin Morgenstern',
-    publisher: 'Anchor Books',
-    publishYear: '2012',
-    category: 'Novels',
-    coverUrl: '',
-  },
-};
-
-export const SAMPLE_ISBNS = [
-  { isbn: '9780143127741', label: 'Everything I Never Told You' },
-  { isbn: '9780062316097', label: 'Sapiens' },
-  { isbn: '9780385534260', label: 'The Night Circus' },
-];
-
-const delay = (ms = 220) => new Promise((resolve) => setTimeout(resolve, ms));
-
-export function computeSuggestedPriceRange({ condition = 'Very Good', category = 'Fiction' }) {
-  const baseByCategory = {
-    Academic: 22,
-    'Art & Craft': 18,
-    Science: 17,
-    Biography: 15,
-    Novels: 14,
-    Fiction: 13,
-    'Poetry & Essays': 12,
-    Magazines: 8,
-  };
-  const base = baseByCategory[category] ?? 14;
-  const grade = CONDITION_GRADES.find((g) => g.value === condition) || CONDITION_GRADES[1];
-  const recommended = Math.max(4, Math.round(base * grade.multiplier));
-  const min = Math.max(3, Math.round(recommended * 0.8));
-  const max = Math.max(min + 3, Math.round(recommended * 1.25));
-  return { min, max, recommended };
-}
-
-function formatShortDate(offsetDays = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return d.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+export const SELL_BOOK_CATEGORIES = BOOK_CATEGORIES.filter((c) => c !== 'All').map(
+  (name, idx) => ({
+    Category_ID: `cat-${idx + 1}`,
+    Category_Name: name,
+  })
+);
 
 function createSeedListingsForDemo() {
-  const b1 = BOOKS[1];
-  const b2 = BOOKS[3];
-  const b3 = BOOKS[5];
-  const b4 = BOOKS[6];
-  const b5 = BOOKS[0];
+  const b1 = BOOKS[3];
+  const b2 = BOOKS[5];
+  const today = getTodayIso();
 
   return [
     {
-      id: 'sl-demo-101',
-      referenceCode: 'SL-2026-4108',
-      sellerEmail: 'clara@area.library',
-      isbn: '9780143127741',
-      title: b2.title,
-      author: b2.author,
-      publisher: 'Timber Press',
-      publishYear: '2023',
-      coverUrl: '',
-      coverTone: b2.coverTone,
-      coverAccent: b2.coverAccent,
-      condition: 'Like New',
-      language: 'English',
-      edition: 'First Hardcover',
-      category: 'Academic',
-      quantity: 1,
-      damageFlags: [],
-      damageNotes: 'Kept in dust-free study shelf; crisp binding.',
-      photos: [],
-      askingPrice: 26,
-      suggestedRange: { min: 21, max: 32, recommended: 27 },
-      payoutType: 'credit',
-      creditBonusPercent: CREDIT_BONUS_PERCENT,
-      deliveryMethod: 'dropoff',
-      branchName: AREA_DROPOFF_BRANCHES[0],
-      address: '',
-      phone: '(555) 284-1940',
-      pickupSlot: '',
-      status: 'Offer Ready',
-      submittedAt: formatShortDate(-2),
-      updatedAt: formatShortDate(0),
-      offer: {
-        id: 'off-101',
-        cashAmount: 22,
-        creditAmount: 25.3,
-        reviewerNote:
-          'Beautiful architectural plates! We can offer $22.00 cash or $25.30 in AREA store credit (+15%).',
-        expiresAt: formatShortDate(5),
-      },
-    },
-    {
-      id: 'sl-demo-102',
-      referenceCode: 'SL-2026-4091',
-      sellerEmail: 'clara@area.library',
-      isbn: '9780385534260',
-      title: b3.title,
-      author: b3.author,
-      publisher: 'Meadow Editions',
-      publishYear: '2022',
-      coverUrl: '',
-      coverTone: b3.coverTone,
-      coverAccent: b3.coverAccent,
-      condition: 'Very Good',
-      language: 'English',
-      edition: 'Illustrated Paperback',
-      category: 'Art & Craft',
-      quantity: 1,
-      damageFlags: ['Previous owner inscription'],
-      damageNotes: 'Small pencil date on flyleaf.',
-      photos: [],
-      askingPrice: 18,
-      suggestedRange: { min: 14, max: 22, recommended: 18 },
-      payoutType: 'credit',
-      creditBonusPercent: CREDIT_BONUS_PERCENT,
-      deliveryMethod: 'pickup',
-      branchName: '',
-      address: '142 Oakridge Terrace, Apt 3B',
-      phone: '(555) 284-1940',
-      pickupSlot: PICKUP_TIME_SLOTS[0],
-      status: 'Submitted',
-      submittedAt: formatShortDate(-1),
-      updatedAt: formatShortDate(-1),
-    },
-    {
-      id: 'sl-demo-103',
-      referenceCode: 'SL-2026-3980',
-      sellerEmail: 'clara@area.library',
-      isbn: '9780062316097',
-      title: b1.title,
-      author: b1.author,
-      publisher: 'Observatory Books',
-      publishYear: '2021',
-      coverUrl: '',
+      Listing_ID: 'UL-201',
+      Provider_Type: 'user',
+      Provider_Email: 'clara@area.library',
+      Provider_Name: 'Private seller',
+      Book_ID: b1.id,
+      Title: b1.title,
+      Author: b1.author,
+      Category_Name: b1.category,
+      Description: `${b1.summary} (Copy note: Very Good condition, crisp spine.)`,
+      Digital_or_Physical: 'Physical',
+      URL: '',
+      Price: 19,
+      Quantity: 2,
+      Status: 'Available',
+      Rent_Capability: true,
+      Rent_Price_Per_Week: 5,
+      Created_Date: today,
       coverTone: b1.coverTone,
       coverAccent: b1.coverAccent,
-      condition: 'Good',
-      language: 'English',
-      edition: 'Paperback',
-      category: 'Science',
-      quantity: 1,
-      damageFlags: ['Minor spine crease'],
-      damageNotes: '',
-      photos: [],
-      askingPrice: 14,
-      suggestedRange: { min: 11, max: 17, recommended: 13 },
-      payoutType: 'cash',
-      creditBonusPercent: CREDIT_BONUS_PERCENT,
-      deliveryMethod: 'mail',
-      branchName: '',
-      address: '142 Oakridge Terrace, Apt 3B',
-      phone: '(555) 284-1940',
-      pickupSlot: '',
-      status: 'Shipped/Received',
-      submittedAt: formatShortDate(-6),
-      updatedAt: formatShortDate(-3),
     },
     {
-      id: 'sl-demo-104',
-      referenceCode: 'SL-2026-3842',
-      sellerEmail: 'clara@area.library',
-      isbn: '9780143127742',
-      title: b5.title,
-      author: b5.author,
-      publisher: 'Willow Press',
-      publishYear: '2024',
-      coverUrl: '',
-      coverTone: b5.coverTone,
-      coverAccent: b5.coverAccent,
-      condition: 'Like New',
-      language: 'English',
-      edition: 'Studio Paperback',
-      category: 'Art & Craft',
-      quantity: 2,
-      damageFlags: [],
-      damageNotes: '',
-      photos: [],
-      askingPrice: 18,
-      suggestedRange: { min: 16, max: 24, recommended: 20 },
-      payoutType: 'credit',
-      creditBonusPercent: CREDIT_BONUS_PERCENT,
-      deliveryMethod: 'dropoff',
-      branchName: AREA_DROPOFF_BRANCHES[1],
-      address: '',
-      phone: '(555) 284-1940',
-      pickupSlot: '',
-      status: 'Paid',
-      submittedAt: formatShortDate(-18),
-      updatedAt: formatShortDate(-12),
-      offer: {
-        id: 'off-104',
-        cashAmount: 32,
-        creditAmount: 36.8,
-        reviewerNote: 'Accepted both studio copies for our Riverside shelf.',
-        expiresAt: formatShortDate(-14),
-        decision: 'accepted',
-        respondedAt: formatShortDate(-15),
-      },
-    },
-    {
-      id: 'sl-demo-105',
-      referenceCode: 'SL-2026-3711',
-      sellerEmail: 'clara@area.library',
-      isbn: '9780143127700',
-      title: b4.title,
-      author: b4.author,
-      publisher: 'Beacon Hill',
-      publishYear: '2018',
-      coverUrl: '',
-      coverTone: b4.coverTone,
-      coverAccent: b4.coverAccent,
-      condition: 'Acceptable',
-      language: 'English',
-      edition: 'Pocket Edition',
-      category: 'Novels',
-      quantity: 1,
-      damageFlags: ['Water ripple on edge', 'Light pencil notes or highlighting'],
-      damageNotes: 'Coffee ripple along outer margin of final chapter.',
-      photos: [],
-      askingPrice: 9,
-      suggestedRange: { min: 5, max: 9, recommended: 7 },
-      payoutType: 'cash',
-      creditBonusPercent: CREDIT_BONUS_PERCENT,
-      deliveryMethod: 'dropoff',
-      branchName: AREA_DROPOFF_BRANCHES[0],
-      address: '',
-      phone: '(555) 284-1940',
-      pickupSlot: '',
-      status: 'Rejected',
-      submittedAt: formatShortDate(-25),
-      updatedAt: formatShortDate(-22),
-      offer: {
-        id: 'off-105',
-        cashAmount: 0,
-        creditAmount: 0,
-        reviewerNote:
-          'Edge moisture exceeded our lending humidity guidelines — welcome to keep or place in the neighborhood swap shelf.',
-        expiresAt: formatShortDate(-20),
-      },
+      Listing_ID: 'UL-202',
+      Provider_Type: 'user',
+      Provider_Email: 'clara@area.library',
+      Provider_Name: 'Private seller',
+      Book_ID: b2.id,
+      Title: b2.title,
+      Author: b2.author,
+      Category_Name: b2.category,
+      Description: `${b2.summary} (Copy note: Good condition, clean pages.)`,
+      Digital_or_Physical: 'Physical',
+      URL: '',
+      Price: 15,
+      Quantity: 1,
+      Status: 'Paused',
+      Rent_Capability: false,
+      Rent_Price_Per_Week: 0,
+      Created_Date: today,
+      coverTone: b2.coverTone,
+      coverAccent: b2.coverAccent,
     },
   ];
 }
 
-function loadListingsDb() {
+function readAllDb() {
   try {
     const raw = localStorage.getItem(SELL_DB_KEY);
-    if (!raw) {
-      const seed = { 'clara@area.library': createSeedListingsForDemo() };
-      localStorage.setItem(SELL_DB_KEY, JSON.stringify(seed));
-      return seed;
-    }
+    if (!raw) return { byEmail: {} };
     const parsed = JSON.parse(raw);
-    if (!parsed['clara@area.library']) {
-      parsed['clara@area.library'] = createSeedListingsForDemo();
-    }
-    return parsed;
+    return {
+      byEmail: parsed?.byEmail && typeof parsed.byEmail === 'object' ? parsed.byEmail : {},
+    };
   } catch {
-    return { 'clara@area.library': createSeedListingsForDemo() };
+    return { byEmail: {} };
   }
 }
 
-function saveListingsDb(db) {
+function writeAllDb(db) {
   try {
     localStorage.setItem(SELL_DB_KEY, JSON.stringify(db));
   } catch {
-    // Ignore storage quota errors
+    // Ignore storage failures
   }
 }
 
-function getToneForCategory(category) {
-  const map = {
-    Academic: { tone: '#5A3E2B', accent: '#D9B99A' },
-    Science: { tone: '#3B2418', accent: '#E9A14B' },
-    'Art & Craft': { tone: '#526B40', accent: '#DCE7CE' },
-    Magazines: { tone: '#9B5B12', accent: '#F6D1A2' },
-    Fiction: { tone: '#795640', accent: '#E3F3FF' },
-    Novels: { tone: '#4D91DB', accent: '#F2E8DA' },
+function ensureUserListings(db, email) {
+  const key = (email || '').toLowerCase();
+  if (!key) return [];
+  if (!db.byEmail[key]) {
+    db.byEmail[key] =
+      key === 'clara@area.library' ? createSeedListingsForDemo() : [];
+    writeAllDb(db);
+  }
+  return db.byEmail[key];
+}
+
+/**
+ * Computes read-only derived counts directly from the Client's Listed_Book rows
+ * (no stored SellerSummary table required).
+ */
+export function computeDerivedListingStats(listings = []) {
+  const totalListings = listings.length;
+  const activeListings = listings.filter(
+    (l) => l.Status === 'Available' && Number(l.Quantity || 0) > 0
+  ).length;
+  const totalCopiesListed = listings.reduce(
+    (sum, l) => sum + Number(l.Quantity || 0),
+    0
+  );
+  const rentableListings = listings.filter((l) => Boolean(l.Rent_Capability)).length;
+  return {
+    totalListings,
+    activeListings,
+    totalCopiesListed,
+    rentableListings,
   };
-  return map[category] || { tone: '#6F8F56', accent: '#F7F1E8' };
+}
+
+/**
+ * Synchronous read helper used by bookCatalogService to include all Private seller
+ * Listed_Books in "Where to get it" source lists.
+ */
+export function getAllPublicUserListedBooks() {
+  const db = readAllDb();
+  ensureUserListings(db, 'clara@area.library');
+  const all = [];
+  Object.values(db.byEmail || {}).forEach((arr) => {
+    if (Array.isArray(arr)) {
+      all.push(...arr);
+    }
+  });
+  return all;
 }
 
 export const sellService = {
-  normalizeIsbn(raw) {
-    return (raw || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+  searchCatalogBooks(query = '') {
+    const q = query.trim().toLowerCase();
+    if (!q) return BOOKS.slice(0, 6);
+    return BOOKS.filter(
+      (b) =>
+        b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)
+    ).slice(0, 8);
   },
 
-  async lookupBookByIsbn(rawIsbn) {
-    const isbn = this.normalizeIsbn(rawIsbn);
-    if (isbn.length !== 10 && isbn.length !== 13) {
-      throw new Error('Please enter a valid 10- or 13-digit ISBN.');
+  async getUserListings(email, { simulateError = false } = {}) {
+    await delay(140);
+    if (simulateError) {
+      throw new Error('Unable to load your Listed_Books right now.');
     }
+    if (!email) return [];
+    const db = readAllDb();
+    return [...ensureUserListings(db, email)];
+  },
 
-    if (SAMPLE_ISBN_CATALOG[isbn]) {
-      await delay(260);
-      return {
-        found: true,
-        source: 'AREA Catalog',
-        book: SAMPLE_ISBN_CATALOG[isbn],
-      };
-    }
+  async createListing(email, payload) {
+    await delay(180);
+    if (!email) throw new Error('Sign in required to create a Listed_Book.');
+    const db = readAllDb();
+    const list = ensureUserListings(db, email);
 
-    // Try Open Library Books API first
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4500);
-      const res = await fetch(
-        `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`,
-        { signal: controller.signal }
-      );
-      clearTimeout(timer);
-      if (res.ok) {
-        const json = await res.json();
-        const entry = json[`ISBN:${isbn}`];
-        if (entry) {
-          return {
-            found: true,
-            source: 'Open Library',
-            book: {
-              isbn,
-              title: entry.title || '',
-              author: (entry.authors || []).map((a) => a.name).join(', '),
-              publisher: (entry.publishers || []).map((p) => p.name)[0] || '',
-              publishYear: entry.publish_date || '',
-              coverUrl: entry.cover?.medium || entry.cover?.small || '',
-              category: 'Fiction',
-            },
-          };
-        }
-      }
-    } catch {
-      // Fall through to Google Books
-    }
+    const qty = Math.max(0, Number(payload.Quantity ?? 1));
+    const rentCap = Boolean(payload.Rent_Capability);
+    const rentWeekly = rentCap ? Math.max(1, Number(payload.Rent_Price_Per_Week || 4)) : 0;
 
-    // Fallback to Google Books API
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4500);
-      const res = await fetch(
-        `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`,
-        { signal: controller.signal }
-      );
-      clearTimeout(timer);
-      if (res.ok) {
-        const json = await res.json();
-        const info = json.items?.[0]?.volumeInfo;
-        if (info) {
-          return {
-            found: true,
-            source: 'Google Books',
-            book: {
-              isbn,
-              title: info.title || '',
-              author: (info.authors || []).join(', '),
-              publisher: info.publisher || '',
-              publishYear: (info.publishedDate || '').slice(0, 4),
-              coverUrl:
-                info.imageLinks?.thumbnail?.replace('http://', 'https://') || '',
-              category: SELL_CATEGORIES.includes(info.categories?.[0])
-                ? info.categories[0]
-                : 'Fiction',
-            },
-          };
-        }
-      }
-    } catch {
-      // Graceful offline/manual fallback
-    }
-
-    return {
-      found: false,
-      source: 'Manual',
-      reason:
-        'We could not reach a matching ISBN record automatically. You can enter the book details manually below.',
+    const record = {
+      Listing_ID: `UL-${Math.floor(1000 + Math.random() * 9000)}`,
+      Provider_Type: 'user',
+      Provider_Email: email.toLowerCase(),
+      Provider_Name: 'Private seller',
+      Book_ID: payload.Book_ID || `bk-user-${Date.now()}`,
+      Title: String(payload.Title || '').trim(),
+      Author: String(payload.Author || '').trim(),
+      Category_Name: payload.Category_Name || 'Fiction',
+      Description: String(payload.Description || '').trim(),
+      Digital_or_Physical: payload.Digital_or_Physical || 'Physical',
+      URL:
+        payload.Digital_or_Physical === 'Physical'
+          ? ''
+          : String(payload.URL || '').trim(),
+      Price: Number(Number(payload.Price || 14).toFixed(2)),
+      Quantity: qty,
+      Status: qty === 0 ? 'Out of Stock' : payload.Status || 'Available',
+      Rent_Capability: rentCap,
+      Rent_Price_Per_Week: rentWeekly,
+      Created_Date: getTodayIso(),
+      coverTone: payload.coverTone || 'var(--area-sage-dark)',
+      coverAccent: payload.coverAccent || 'var(--area-text-inverse)',
     };
+
+    const next = [record, ...list];
+    db.byEmail[email.toLowerCase()] = next;
+    writeAllDb(db);
+    this.clearDraft(email);
+    return record;
+  },
+
+  async updateListing(email, listingId, patch) {
+    await delay(160);
+    if (!email) throw new Error('Sign in required.');
+    const db = readAllDb();
+    const list = ensureUserListings(db, email);
+    const idx = list.findIndex((item) => item.Listing_ID === listingId);
+    if (idx === -1) throw new Error('Listing not found.');
+
+    const prev = list[idx];
+    const nextQty =
+      patch.Quantity !== undefined ? Math.max(0, Number(patch.Quantity)) : prev.Quantity;
+    const rentCap =
+      patch.Rent_Capability !== undefined
+        ? Boolean(patch.Rent_Capability)
+        : prev.Rent_Capability;
+
+    const updated = {
+      ...prev,
+      ...patch,
+      Quantity: nextQty,
+      Status: nextQty === 0 ? 'Out of Stock' : patch.Status || prev.Status || 'Available',
+      Rent_Capability: rentCap,
+      Rent_Price_Per_Week: rentCap
+        ? Math.max(1, Number(patch.Rent_Price_Per_Week ?? prev.Rent_Price_Per_Week ?? 4))
+        : 0,
+      URL:
+        (patch.Digital_or_Physical || prev.Digital_or_Physical) === 'Physical'
+          ? ''
+          : (patch.URL ?? prev.URL),
+    };
+
+    const nextList = list.map((item, i) => (i === idx ? updated : item));
+    db.byEmail[email.toLowerCase()] = nextList;
+    writeAllDb(db);
+    return updated;
+  },
+
+  /** Removes the client's Listed_Book record directly on deferred-commit confirmation. */
+  async deleteListing(email, listingId) {
+    await delay(140);
+    if (!email) return [];
+    const db = readAllDb();
+    const key = email.toLowerCase();
+    const list = ensureUserListings(db, key);
+    const nextList = list.filter((item) => item.Listing_ID !== listingId);
+    db.byEmail[key] = nextList;
+    writeAllDb(db);
+    return nextList;
   },
 
   loadDraft(email) {
+    if (!email) return null;
     try {
-      const key = `${SELL_DRAFT_KEY}_${(email || 'guest').toLowerCase()}`;
-      const raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(`${SELL_DRAFT_KEY}_${email.toLowerCase()}`);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
   },
 
-  saveDraft(email, draft) {
+  saveDraft(email, formData) {
+    if (!email) return;
     try {
-      const key = `${SELL_DRAFT_KEY}_${(email || 'guest').toLowerCase()}`;
-      localStorage.setItem(key, JSON.stringify(draft));
+      localStorage.setItem(
+        `${SELL_DRAFT_KEY}_${email.toLowerCase()}`,
+        JSON.stringify(formData)
+      );
     } catch {
-      // Ignore quota errors
+      // Ignore storage errors
     }
   },
 
   clearDraft(email) {
+    if (!email) return;
     try {
-      const key = `${SELL_DRAFT_KEY}_${(email || 'guest').toLowerCase()}`;
-      localStorage.removeItem(key);
+      localStorage.removeItem(`${SELL_DRAFT_KEY}_${email.toLowerCase()}`);
     } catch {
-      // Ignore
+      // Ignore storage errors
     }
-  },
-
-  async getSellerListings(email, { simulateError = false } = {}) {
-    await delay(240);
-    if (simulateError) {
-      throw new Error('Could not reach the seller ledger right now. Please retry.');
-    }
-    const key = (email || '').trim().toLowerCase();
-    const db = loadListingsDb();
-    return db[key] || [];
-  },
-
-  /**
-   * @param {Listing[]} listings
-   * @returns {SellerSummary}
-   */
-  computeSellerSummary(listings = []) {
-    let totalBooksSold = 0;
-    let totalEarned = 0;
-    let storeCreditBalance = 0;
-    let activeCount = 0;
-    let offerReadyCount = 0;
-
-    listings.forEach((item) => {
-      if (item.status === 'Paid' || item.status === 'Accepted') {
-        totalBooksSold += item.quantity || 1;
-        const creditVal =
-          item.offer?.creditAmount ||
-          Number((item.askingPrice * (1 + CREDIT_BONUS_PERCENT / 100)).toFixed(2));
-        const cashVal = item.offer?.cashAmount || item.askingPrice || 0;
-        if (item.payoutType === 'credit') {
-          storeCreditBalance += creditVal;
-          totalEarned += creditVal;
-        } else {
-          totalEarned += cashVal;
-        }
-      }
-      if (
-        item.status === 'Submitted' ||
-        item.status === 'Under Review' ||
-        item.status === 'Offer Ready' ||
-        item.status === 'Shipped/Received'
-      ) {
-        activeCount += 1;
-      }
-      if (item.status === 'Offer Ready') {
-        offerReadyCount += 1;
-      }
-    });
-
-    return {
-      totalBooksSold,
-      totalEarned: Number(totalEarned.toFixed(2)),
-      storeCreditBalance: Number(storeCreditBalance.toFixed(2)),
-      activeCount,
-      offerReadyCount,
-    };
-  },
-
-  async submitListing(email, payload) {
-    await delay(300);
-    const key = (email || '').trim().toLowerCase();
-    const db = loadListingsDb();
-    const existing = db[key] || [];
-    const colors = getToneForCategory(payload.category);
-
-    const record = {
-      ...payload,
-      id: `sl-${Date.now()}`,
-      referenceCode: `SL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-      sellerEmail: email,
-      coverTone: colors.tone,
-      coverAccent: colors.accent,
-      creditBonusPercent: CREDIT_BONUS_PERCENT,
-      status: 'Submitted',
-      submittedAt: formatShortDate(0),
-      updatedAt: formatShortDate(0),
-    };
-
-    db[key] = [record, ...existing];
-    saveListingsDb(db);
-    this.clearDraft(email);
-    return record;
-  },
-
-  async updateListing(email, listingId, updates) {
-    await delay(240);
-    const key = (email || '').trim().toLowerCase();
-    const db = loadListingsDb();
-    const list = db[key] || [];
-    const next = list.map((item) =>
-      item.id === listingId
-        ? {
-            ...item,
-            ...updates,
-            updatedAt: formatShortDate(0),
-          }
-        : item
-    );
-    db[key] = next;
-    saveListingsDb(db);
-    return next;
-  },
-
-  async cancelListing(email, listingId) {
-    await delay(200);
-    const key = (email || '').trim().toLowerCase();
-    const db = loadListingsDb();
-    const list = db[key] || [];
-    const next = list.map((item) =>
-      item.id === listingId
-        ? { ...item, status: 'Cancelled', updatedAt: formatShortDate(0) }
-        : item
-    );
-    db[key] = next;
-    saveListingsDb(db);
-    return next;
-  },
-
-  async respondToOffer(email, listingId, decision) {
-    await delay(240);
-    const key = (email || '').trim().toLowerCase();
-    const db = loadListingsDb();
-    const list = db[key] || [];
-    const next = list.map((item) => {
-      if (item.id !== listingId) return item;
-      const nextStatus = decision === 'accepted' ? 'Accepted' : 'Rejected';
-      return {
-        ...item,
-        status: nextStatus,
-        updatedAt: formatShortDate(0),
-        offer: item.offer
-          ? {
-              ...item.offer,
-              decision,
-              respondedAt: formatShortDate(0),
-            }
-          : undefined,
-      };
-    });
-    db[key] = next;
-    saveListingsDb(db);
-    return next;
   },
 };

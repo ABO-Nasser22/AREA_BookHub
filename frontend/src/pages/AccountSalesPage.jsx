@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BookCheck, Coins, Plus, Search, Tag, Wallet } from 'lucide-react';
+import { BookCheck, Layers, Plus, Repeat, Search, Tag } from 'lucide-react';
 import AccountLayout from '../components/account/AccountLayout';
 import {
   AccountErrorState,
@@ -10,54 +10,48 @@ import ListingCard from '../components/sell/ListingCard';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { Link, useRouter } from '../context/RouterContext';
+import { computeDerivedListingStats } from '../services/sellService';
 import styles from './AccountSalesPage.module.css';
 
 const FILTER_TABS = [
   { id: 'all', label: 'All' },
-  { id: 'active', label: 'Active' },
-  { id: 'completed', label: 'Completed' },
+  { id: 'Available', label: 'Available' },
+  { id: 'Paused', label: 'Paused' },
 ];
 
-const ACTIVE_STATUSES = new Set([
-  'Submitted',
-  'Under Review',
-  'Offer Ready',
-  'Accepted',
-  'Shipped/Received',
-]);
-
-const COMPLETED_STATUSES = new Set(['Paid', 'Rejected', 'Cancelled']);
-
 /**
- * /account/sales — My Listings seller dashboard with summary metrics,
- * offer responses, filters, search, loading skeletons, empty & error states.
+ * /account/sales — Client's Private Seller Listed_Book management with derived
+ * read-only counts and deferred-commit Undo removal.
  */
 export default function AccountSalesPage() {
   const {
     sellerListings,
-    sellerSummary,
     salesLoading,
     salesError,
     refreshSales,
-    cancelSellListing,
-    respondToSellOffer,
+    updateSellListing,
+    deleteSellListing,
   } = useAuth();
-  const { notify } = useArea();
+  const { notify, scheduleUndoableAction, isPendingRemoval } = useArea();
   const { navigate } = useRouter();
 
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
 
+  const derivedStats = useMemo(
+    () => computeDerivedListingStats(sellerListings),
+    [sellerListings]
+  );
+
   const filtered = useMemo(() => {
     return sellerListings.filter((item) => {
-      if (tab === 'active' && !ACTIVE_STATUSES.has(item.status)) return false;
-      if (tab === 'completed' && !COMPLETED_STATUSES.has(item.status)) return false;
+      if (tab !== 'all' && item.Status !== tab) return false;
       if (query.trim()) {
         const q = query.trim().toLowerCase();
         return (
-          item.title.toLowerCase().includes(q) ||
-          item.author.toLowerCase().includes(q) ||
-          item.referenceCode.toLowerCase().includes(q)
+          item.Title.toLowerCase().includes(q) ||
+          item.Author.toLowerCase().includes(q) ||
+          item.Listing_ID.toLowerCase().includes(q)
         );
       }
       return true;
@@ -66,46 +60,44 @@ export default function AccountSalesPage() {
 
   return (
     <AccountLayout
-      title="My Listings"
-      subtitle="Track book quotes, accept AREA offers, print shipping slips, and manage your store credit."
+      title="My Listed Books"
+      subtitle="Manage the Books and Listed_Books you offer as a Private seller."
       headerAction={
         <Link to="/sell/new" className={styles.primaryCta}>
           <Plus size={15} aria-hidden="true" />
-          <span>Sell a Book</span>
+          <span>List a Book</span>
         </Link>
       }
     >
-      {/* Seller Summary Card */}
-      <section className={styles.summaryGrid} aria-label="Seller summary">
+      {/* Derived read-only summary counts computed directly from Listed_Book */}
+      <section className={styles.summaryGrid} aria-label="Derived listing counts">
         <div className={styles.statCard}>
           <span className={styles.statIcon} aria-hidden="true">
             <BookCheck size={18} />
           </span>
           <div>
-            <p className={styles.statLabel}>Books Sold</p>
-            <p className={styles.statValue}>{sellerSummary.totalBooksSold}</p>
+            <p className={styles.statLabel}>Available Listings</p>
+            <p className={styles.statValue}>{derivedStats.activeListings}</p>
           </div>
         </div>
 
         <div className={styles.statCard}>
           <span className={styles.statIcon} aria-hidden="true">
-            <Wallet size={18} />
+            <Layers size={18} />
           </span>
           <div>
-            <p className={styles.statLabel}>Total Earned</p>
-            <p className={styles.statValue}>${sellerSummary.totalEarned.toFixed(2)}</p>
+            <p className={styles.statLabel}>Copies in Stock</p>
+            <p className={styles.statValue}>{derivedStats.totalCopiesListed}</p>
           </div>
         </div>
 
         <div className={`${styles.statCard} ${styles.statCardHighlight}`}>
           <span className={styles.statIcon} aria-hidden="true">
-            <Coins size={18} />
+            <Repeat size={18} />
           </span>
           <div>
-            <p className={styles.statLabel}>Store Credit Balance</p>
-            <p className={styles.statValue}>
-              ${sellerSummary.storeCreditBalance.toFixed(2)}
-            </p>
+            <p className={styles.statLabel}>Rentable Listings</p>
+            <p className={styles.statValue}>{derivedStats.rentableListings}</p>
           </div>
         </div>
       </section>
@@ -117,7 +109,7 @@ export default function AccountSalesPage() {
         />
       )}
 
-      <section className={styles.listCard} aria-label="Submitted book listings">
+      <section className={styles.listCard} aria-label="Listed books">
         <div className={styles.controlsRow}>
           <div className={styles.tabBar} role="tablist" aria-label="Listing status filter">
             {FILTER_TABS.map((t) => {
@@ -143,7 +135,7 @@ export default function AccountSalesPage() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search title, author, or ref..."
+              placeholder="Search title, author, or Listing_ID..."
               aria-label="Search your listings"
               className={styles.searchInput}
             />
@@ -158,30 +150,33 @@ export default function AccountSalesPage() {
             title={
               query.trim()
                 ? 'No listings match your search'
-                : 'No book listings yet'
+                : 'No Listed_Books yet'
             }
-            description="Submit a book from your shelf to receive a quote for cash or +15% AREA store credit."
-            actionLabel="Sell a Book"
+            description="Create a Listed_Book for any Book to sell or rent copies as a Private seller."
+            actionLabel="List a Book"
             actionTo="/sell/new"
           />
         ) : (
           <div className={styles.listStack}>
             {filtered.map((listing) => (
               <ListingCard
-                key={listing.id}
+                key={listing.Listing_ID}
                 listing={listing}
+                pendingRemoval={isPendingRemoval(`listed-book:${listing.Listing_ID}`)}
                 onEdit={(id) => navigate(`/sell/new?edit=${encodeURIComponent(id)}`)}
-                onCancel={async (id) => {
-                  await cancelSellListing(id);
-                  notify('Listing cancelled');
+                onToggleStatus={async (item) => {
+                  const nextStatus = item.Status === 'Available' ? 'Paused' : 'Available';
+                  await updateSellListing(item.Listing_ID, { Status: nextStatus });
+                  notify(`Listing ${item.Listing_ID} set to ${nextStatus}`);
                 }}
-                onAcceptOffer={async (id) => {
-                  await respondToSellOffer(id, 'accepted');
-                  notify('Offer accepted! Prepare your book for drop-off or shipping.');
-                }}
-                onDeclineOffer={async (id) => {
-                  await respondToSellOffer(id, 'declined');
-                  notify('Offer declined');
+                onRemove={(item) => {
+                  scheduleUndoableAction({
+                    key: `listed-book:${item.Listing_ID}`,
+                    label: `Listed_Book "${item.Title}" removed`,
+                    commit: async () => {
+                      await deleteSellListing(item.Listing_ID);
+                    },
+                  });
                 }}
               />
             ))}

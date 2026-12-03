@@ -249,6 +249,43 @@
   transition: transform 0.18s ease, filter 0.18s ease;
 }
 
+.authBtnRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.signInBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.signInBtn:hover {
+  background: var(--area-bg-beige);
+  border-color: var(--area-amber);
+}
+
+.signInBtnLight {
+  background: rgba(252, 249, 244, 0.14);
+  border-color: rgba(252, 249, 244, 0.34);
+  color: var(--area-text-inverse);
+}
+
+.signInBtnLight:hover {
+  background: rgba(252, 249, 244, 0.24);
+}
+
 @media (min-width: 640px) {
   .signUpBtn {
     height: 40px;

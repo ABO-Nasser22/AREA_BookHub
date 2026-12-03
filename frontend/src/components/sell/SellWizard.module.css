@@ -201,8 +201,82 @@
   border: 1px solid var(--area-status-danger-border);
   background: var(--area-status-danger-bg);
   color: var(--area-status-danger-text);
-  font-size: 0.85rem;
+  font-size: 0.86rem;
   font-weight: 600;
+}
+
+.formGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .formGridTwo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fieldLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--area-text-primary);
+}
+
+.fieldInput,
+.fieldSelect,
+.fieldTextarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+  font-size: 0.9rem;
+}
+
+.fieldTextarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.catalogBox {
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.catalogResults {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.catalogChip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 12px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.catalogChip:hover {
+  border-color: var(--area-amber);
 }
 
 .confirmCard {

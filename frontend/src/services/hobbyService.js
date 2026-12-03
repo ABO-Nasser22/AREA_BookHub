@@ -1,556 +1,421 @@
+/**
+ * ERD-aligned Hobby Hub Service Layer.
+ *
+ * Manages:
+ * - Hobby_Hub, Room, Hobby_Category, Listed_Booking, Available_Equipment queries
+ * - Booking (Hobby_Booking) creation with Available_Places & Available_Equipment.Quantity validation
+ * - Booking deletion on cancel (no status column added to Booking; restores Listed_Booking.Available_Places
+ *   and Available_Equipment remaining quantity automatically)
+ * - Client-side .ics download for reserved sessions
+ */
+
 import {
-  CLUBS,
-  HOBBY_TABLE_TYPES,
-  SHOWCASE_ITEMS,
-  WORKSHOPS,
-} from '../data/hobbyData';
-import { formatHour, getDefaultBookedHours } from '../data/catalog';
+  AVAILABLE_EQUIPMENT,
+  HOBBY_CATEGORIES,
+  HOBBY_HUBS,
+  HOBBY_LISTED_BOOKINGS,
+  HOBBY_ROOMS,
+  getSeedBookingDates,
+} from '../data/hobbyData.js';
+import { formatDateShort } from '../utils/clock.js';
 
-const HOBBY_DB_KEY = 'area_hobby_hub_v1';
+const HOBBY_BOOKINGS_KEY = 'area_hobby_bookings_erd_v1';
 
-const delay = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
+const delay = (ms = 140) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function createEmptyUserState() {
-  return {
-    registrations: [],
-    waitlistedWorkshopIds: [],
-    joinedClubIds: [],
-    createdClubs: [],
-    tableBookings: [],
-    likedProjectIds: [],
-    userProjects: [],
-  };
+function pad2(n) {
+  return String(n).padStart(2, '0');
 }
 
-function createDemoUserState() {
-  const ws1 = WORKSHOPS[0];
-  const ws2 = WORKSHOPS[4];
-  const pastIso = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 10);
-    return d.toISOString().slice(0, 10);
-  })();
-  const pastLabel = new Date(`${pastIso}T12:00:00`).toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-
-  const tomorrowIso = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 3);
-    return d.toISOString().slice(0, 10);
-  })();
-  const tomorrowLabel = new Date(`${tomorrowIso}T12:00:00`).toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-
-  return {
-    registrations: [
-      {
-        id: 'wreg-demo-1',
-        bookingRef: 'HOB-48210',
-        workshopId: ws1.id,
-        title: ws1.title,
-        category: ws1.category,
-        host: ws1.host,
-        dateISO: ws1.dateISO,
-        dateLabel: ws1.dateLabel,
-        time: ws1.time,
-        duration: ws1.duration,
-        location: ws1.location,
-        format: ws1.format,
-        seats: 1,
-        total: ws1.price,
-        status: 'Confirmed',
-        createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-      },
-      {
-        id: 'wreg-demo-2',
-        bookingRef: 'HOB-47992',
-        workshopId: ws2.id,
-        title: ws2.title,
-        category: ws2.category,
-        host: ws2.host,
-        dateISO: ws2.dateISO,
-        dateLabel: ws2.dateLabel,
-        time: ws2.time,
-        duration: ws2.duration,
-        location: ws2.location,
-        format: ws2.format,
-        seats: 2,
-        total: 0,
-        status: 'Confirmed',
-        createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
-      },
-      {
-        id: 'wreg-demo-past',
-        bookingRef: 'HOB-41008',
-        workshopId: 'ws-slow-stitch-mend',
-        title: 'Visible Mending & Linen Embroidery',
-        category: 'Crafts',
-        host: 'Leila Mansour',
-        dateISO: pastIso,
-        dateLabel: pastLabel,
-        time: '6:00 PM',
-        duration: '2 hrs',
-        location: 'Hearthside Yarn & Stitch House',
-        format: 'In-person',
-        seats: 1,
-        total: 22,
-        status: 'Completed',
-        createdAt: new Date(Date.now() - 86400000 * 14).toISOString(),
-      },
-    ],
-    waitlistedWorkshopIds: [],
-    joinedClubIds: ['club-hearthside-stitch', 'club-quiet-pages-writers'],
-    createdClubs: [],
-    tableBookings: [
-      {
-        id: 'htb-demo-1',
-        bookingRef: 'TBL-31940',
-        tableTypeId: 'art-nook',
-        tableTypeName: 'Art Studio Nook',
-        studioName: 'Willow Stitch & Watercolor Atelier',
-        dateStr: tomorrowIso,
-        dateLabel: tomorrowLabel,
-        startHour: 14,
-        duration: 2,
-        timeRange: '2:00 PM – 4:00 PM',
-        partySize: 2,
-        addOnIds: ['coffee-tea'],
-        addOnLabels: ['Pot of Herbal Tea & Biscuits'],
-        total: 33,
-        status: 'Confirmed',
-        notes: 'Window spot if available.',
-        createdAt: new Date(Date.now() - 86400000).toISOString(),
-      },
-    ],
-    likedProjectIds: ['sc-01', 'sc-03'],
-    userProjects: [],
+export function formatHourRange(startHour, durationHours) {
+  const fmt = (h) => {
+    const mod = h % 12 === 0 ? 12 : h % 12;
+    const suffix = h >= 12 ? 'PM' : 'AM';
+    return `${mod}:00 ${suffix}`;
   };
+  return `${fmt(startHour)} – ${fmt(startHour + durationHours)}`;
 }
 
-function loadDb() {
-  try {
-    const raw = localStorage.getItem(HOBBY_DB_KEY);
-    if (!raw) {
-      const seed = {
-        users: {
-          'clara@area.library': createDemoUserState(),
+function buildSeedBookingsForClient(email) {
+  if (!email) return [];
+  if (email.toLowerCase() !== 'clara@area.library') return [];
+  const { tomorrow } = getSeedBookingDates();
+  const hub = HOBBY_HUBS[0];
+  const room = HOBBY_ROOMS[0];
+  const eq1 = AVAILABLE_EQUIPMENT[0]; // Easel
+  const eq2 = AVAILABLE_EQUIPMENT[1]; // Watercolor
+  return [
+    {
+      Booking_ID: 'HB-5401',
+      Booking_Subtype: 'Hobby_Booking',
+      Client_Email: 'clara@area.library',
+      Listing_ID: 'LB-301',
+      Listing_Type: 'Art Studio Easel Bench',
+      Hub_ID: hub.Hub_ID,
+      Hub_Name: hub.Hub_Name,
+      Hub_Location: hub.Location,
+      Room_ID: room.Room_ID,
+      Room_Name: room.Name,
+      Date: tomorrow,
+      Date_Label: formatDateShort(tomorrow),
+      Start_Time: '14:00',
+      End_Time: '16:00',
+      Start_Hour: 14,
+      Duration_Hours: 2,
+      Booked_Places: 2,
+      Room_Price_per_hour: room.Price_per_hour,
+      Total_Price: room.Price_per_hour * 2 + (eq1.Price_per_hour + eq2.Price_per_hour) * 2,
+      Equipment_Bookings: [
+        {
+          Available_Equipment_ID: eq1.Available_Equipment_ID,
+          Equipment_ID: eq1.Equipment_ID,
+          Name: eq1.Name,
+          Booked_Quantity: 1,
+          Price_per_hour: eq1.Price_per_hour,
         },
-        workshopSeatAdjustments: {},
-        clubAnnouncements: {},
-      };
-      localStorage.setItem(HOBBY_DB_KEY, JSON.stringify(seed));
-      return seed;
-    }
-    const parsed = JSON.parse(raw);
-    if (!parsed.users) parsed.users = {};
-    if (!parsed.users['clara@area.library']) {
-      parsed.users['clara@area.library'] = createDemoUserState();
-    }
-    if (!parsed.workshopSeatAdjustments) parsed.workshopSeatAdjustments = {};
-    if (!parsed.clubAnnouncements) parsed.clubAnnouncements = {};
-    return parsed;
-  } catch {
-    return {
-      users: { 'clara@area.library': createDemoUserState() },
-      workshopSeatAdjustments: {},
-      clubAnnouncements: {},
-    };
-  }
+        {
+          Available_Equipment_ID: eq2.Available_Equipment_ID,
+          Equipment_ID: eq2.Equipment_ID,
+          Name: eq2.Name,
+          Booked_Quantity: 1,
+          Price_per_hour: eq2.Price_per_hour,
+        },
+      ],
+    },
+  ];
 }
 
-function saveDb(db) {
+function readDb() {
   try {
-    localStorage.setItem(HOBBY_DB_KEY, JSON.stringify(db));
+    const raw = localStorage.getItem(HOBBY_BOOKINGS_KEY);
+    if (!raw) return { byEmail: {} };
+    const parsed = JSON.parse(raw);
+    return {
+      byEmail: parsed?.byEmail && typeof parsed.byEmail === 'object' ? parsed.byEmail : {},
+    };
   } catch {
-    // Ignore storage quota errors
+    return { byEmail: {} };
   }
 }
 
-function getUserBucket(db, email) {
-  if (!email) return createEmptyUserState();
-  const key = email.trim().toLowerCase();
-  if (!db.users[key]) {
-    db.users[key] = createEmptyUserState();
+function writeDb(db) {
+  try {
+    localStorage.setItem(HOBBY_BOOKINGS_KEY, JSON.stringify(db));
+  } catch {
+    // Ignore storage failures
   }
-  return db.users[key];
+}
+
+function getAllActiveBookingsRaw(db) {
+  const list = [];
+  Object.values(db.byEmail || {}).forEach((arr) => {
+    if (Array.isArray(arr)) list.push(...arr);
+  });
+  return list;
+}
+
+function ensureClientBookings(db, email) {
+  const key = (email || '').toLowerCase();
+  if (!key) return [];
+  if (!db.byEmail[key]) {
+    db.byEmail[key] = buildSeedBookingsForClient(key);
+    writeDb(db);
+  }
+  return db.byEmail[key];
+}
+
+function hoursOverlap(startA, durA, startB, durB) {
+  return startA < startB + durB && startB < startA + durA;
 }
 
 export const hobbyService = {
-  async getWorkshops({ simulateError = false } = {}) {
-    await delay(180);
-    if (simulateError) {
-      throw new Error('Could not reach the AREA Hobby Hub studio schedule right now.');
-    }
-    const db = loadDb();
-    return WORKSHOPS.map((w) => {
-      const delta = db.workshopSeatAdjustments[w.id] || 0;
-      const seatsLeft = Math.max(0, Math.min(w.seatsTotal, w.seatsLeft + delta));
-      return { ...w, seatsLeft };
+  getCategories() {
+    return HOBBY_CATEGORIES;
+  },
+
+  getHubs() {
+    return HOBBY_HUBS;
+  },
+
+  getRooms() {
+    return HOBBY_ROOMS;
+  },
+
+  getListedBookings() {
+    return HOBBY_LISTED_BOOKINGS.map((lb) => {
+      const hub = HOBBY_HUBS.find((h) => h.Hub_ID === lb.Hub_ID);
+      const room = HOBBY_ROOMS.find((r) => r.Room_ID === lb.Room_ID);
+      return {
+        ...lb,
+        Hub_Name: hub?.Hub_Name || '',
+        Hub_Location: hub?.Location || '',
+        Hub_Phone: hub?.Phone || '',
+        Opening_Hours: hub?.Opening_Hours || '',
+        Room_Name: room?.Name || '',
+        Room_Capacity: room?.Capacity ?? lb.Available_Places,
+      };
     });
   },
 
-  async getClubs({ simulateError = false } = {}) {
-    await delay(160);
-    if (simulateError) {
-      throw new Error('Unable to load neighborhood clubs right now.');
+  getEquipmentForHub(hubId) {
+    return AVAILABLE_EQUIPMENT.filter((eq) => eq.Hub_ID === hubId);
+  },
+
+  /**
+   * Computes remaining places for a Listed_Booking on `dateStr` & time window,
+   * plus remaining quantity for each Available_Equipment in that Hub.
+   */
+  async getAvailabilitySnapshot({ Listing_ID, Date: dateStr, Start_Hour = 10, Duration_Hours = 2 }) {
+    await delay(80);
+    const db = readDb();
+    // Make sure seeded demo bookings are materialized in local storage on first read
+    ensureClientBookings(db, 'clara@area.library');
+
+    const listing = HOBBY_LISTED_BOOKINGS.find((lb) => lb.Listing_ID === Listing_ID);
+    if (!listing) {
+      throw new Error('Listed booking not found.');
     }
-    const db = loadDb();
-    const createdByAll = Object.values(db.users).flatMap(
-      (u) => u.createdClubs || []
+
+    const allBookings = getAllActiveBookingsRaw(db);
+    const conflictingForListing = allBookings.filter(
+      (b) =>
+        b.Listing_ID === Listing_ID &&
+        b.Date === dateStr &&
+        hoursOverlap(b.Start_Hour, b.Duration_Hours, Start_Hour, Duration_Hours)
     );
-    const merged = [...createdByAll, ...CLUBS].map((club) => ({
-      ...club,
-      announcements: [
-        ...(db.clubAnnouncements[club.id] || []),
-        ...(club.announcements || []),
-      ],
-    }));
-    return merged;
-  },
 
-  async getShowcaseProjects({ simulateError = false } = {}) {
-    await delay(170);
-    if (simulateError) {
-      throw new Error('Unable to load community showcase gallery.');
-    }
-    const db = loadDb();
-    const userSubmitted = Object.values(db.users).flatMap(
-      (u) => u.userProjects || []
+    const bookedPlaces = conflictingForListing.reduce(
+      (sum, b) => sum + Number(b.Booked_Places || 1),
+      0
     );
-    return [...userSubmitted, ...SHOWCASE_ITEMS];
-  },
+    const remainingPlaces = Math.max(0, listing.Available_Places - bookedPlaces);
 
-  async getUserHobbyState(email) {
-    await delay(120);
-    if (!email) return createEmptyUserState();
-    const db = loadDb();
-    const bucket = getUserBucket(db, email);
-    return { ...bucket };
-  },
-
-  async reserveWorkshop(email, workshop, seats) {
-    await delay(220);
-    if (!email) throw new Error('Please sign in to reserve a workshop seat.');
-    const db = loadDb();
-    const key = email.trim().toLowerCase();
-    const bucket = getUserBucket(db, key);
-
-    const delta = db.workshopSeatAdjustments[workshop.id] || 0;
-    const currentLeft = Math.max(0, workshop.seatsLeft + delta);
-    if (currentLeft < seats) {
-      throw new Error('Not enough seats remain for this workshop.');
+    // Compute per-hour occupied places across the hub's operating hours
+    const hub = HOBBY_HUBS.find((h) => h.Hub_ID === listing.Hub_ID);
+    const fullHours = [];
+    if (hub) {
+      for (let h = hub.startHour; h < hub.endHour; h += 1) {
+        const hourPlaces = allBookings
+          .filter(
+            (b) =>
+              b.Listing_ID === Listing_ID &&
+              b.Date === dateStr &&
+              h >= b.Start_Hour &&
+              h < b.Start_Hour + b.Duration_Hours
+          )
+          .reduce((sum, b) => sum + Number(b.Booked_Places || 1), 0);
+        if (hourPlaces >= listing.Available_Places) {
+          fullHours.push(h);
+        }
+      }
     }
 
-    const ref = `HOB-${Math.floor(10000 + Math.random() * 89999)}`;
-    const registration = {
-      id: `wreg-${Date.now()}`,
-      bookingRef: ref,
-      workshopId: workshop.id,
-      title: workshop.title,
-      category: workshop.category,
-      host: workshop.host,
-      dateISO: workshop.dateISO,
-      dateLabel: workshop.dateLabel,
-      time: workshop.time,
-      duration: workshop.duration,
-      location: workshop.location,
-      format: workshop.format,
-      seats,
-      total: workshop.price * seats,
-      status: 'Confirmed',
-      createdAt: new Date().toISOString(),
+    const hubEquipment = AVAILABLE_EQUIPMENT.filter((eq) => eq.Hub_ID === listing.Hub_ID).map(
+      (eq) => {
+        const usedQty = allBookings
+          .filter(
+            (b) =>
+              b.Hub_ID === listing.Hub_ID &&
+              b.Date === dateStr &&
+              hoursOverlap(b.Start_Hour, b.Duration_Hours, Start_Hour, Duration_Hours)
+          )
+          .reduce((sum, b) => {
+            const match = (b.Equipment_Bookings || []).find(
+              (eb) => eb.Available_Equipment_ID === eq.Available_Equipment_ID
+            );
+            return sum + Number(match?.Booked_Quantity || 0);
+          }, 0);
+        return {
+          ...eq,
+          Remaining_Quantity: Math.max(0, eq.Quantity - usedQty),
+        };
+      }
+    );
+
+    return {
+      Listing_ID,
+      Available_Places_Total: listing.Available_Places,
+      Remaining_Places: remainingPlaces,
+      fullHours,
+      equipment: hubEquipment,
     };
-
-    db.workshopSeatAdjustments[workshop.id] = delta - seats;
-    bucket.registrations = [registration, ...(bucket.registrations || [])];
-    db.users[key] = bucket;
-    saveDb(db);
-    return { registration, userState: bucket };
   },
 
-  async cancelWorkshopRegistration(email, registrationId) {
+  async getUserHobbyBookings(email) {
+    await delay(100);
+    if (!email) return [];
+    const db = readDb();
+    return [...ensureClientBookings(db, email)];
+  },
+
+  /**
+   * Creates an ERD Hobby_Booking deducting Available_Places and Available_Equipment
+   * across overlapping slots.
+   */
+  async createHobbyBooking(
+    email,
+    {
+      Listing_ID,
+      Date: dateStr,
+      Start_Hour,
+      Duration_Hours,
+      Booked_Places = 1,
+      equipmentSelections = [],
+    }
+  ) {
     await delay(180);
-    if (!email) throw new Error('Session expired.');
-    const db = loadDb();
-    const key = email.trim().toLowerCase();
-    const bucket = getUserBucket(db, key);
+    if (!email) throw new Error('Sign in required to create a Hobby Booking.');
 
-    const target = (bucket.registrations || []).find((r) => r.id === registrationId);
-    if (target && target.status !== 'Cancelled') {
-      const prevDelta = db.workshopSeatAdjustments[target.workshopId] || 0;
-      db.workshopSeatAdjustments[target.workshopId] = prevDelta + (target.seats || 1);
-    }
-    bucket.registrations = (bucket.registrations || []).map((r) =>
-      r.id === registrationId ? { ...r, status: 'Cancelled' } : r
+    const listing = HOBBY_LISTED_BOOKINGS.find((lb) => lb.Listing_ID === Listing_ID);
+    if (!listing) throw new Error('Selected booking listing does not exist.');
+    const hub = HOBBY_HUBS.find((h) => h.Hub_ID === listing.Hub_ID);
+    const room = HOBBY_ROOMS.find((r) => r.Room_ID === listing.Room_ID);
+
+    const db = readDb();
+    ensureClientBookings(db, 'clara@area.library');
+    const allBookings = getAllActiveBookingsRaw(db);
+
+    const overlapBookings = allBookings.filter(
+      (b) =>
+        b.Date === dateStr &&
+        hoursOverlap(b.Start_Hour, b.Duration_Hours, Start_Hour, Duration_Hours)
     );
-    db.users[key] = bucket;
-    saveDb(db);
-    return bucket;
-  },
 
-  async joinWaitlist(email, workshopId) {
-    await delay(180);
-    if (!email) throw new Error('Please sign in to join the waitlist.');
-    const db = loadDb();
-    const key = email.trim().toLowerCase();
-    const bucket = getUserBucket(db, key);
-    const list = bucket.waitlistedWorkshopIds || [];
-    if (!list.includes(workshopId)) {
-      bucket.waitlistedWorkshopIds = [workshopId, ...list];
-    }
-    db.users[key] = bucket;
-    saveDb(db);
-    return bucket;
-  },
+    const usedPlaces = overlapBookings
+      .filter((b) => b.Listing_ID === Listing_ID)
+      .reduce((sum, b) => sum + Number(b.Booked_Places || 1), 0);
+    const remainingPlaces = Math.max(0, listing.Available_Places - usedPlaces);
 
-  async toggleClubMembership(email, clubId) {
-    await delay(160);
-    if (!email) throw new Error('Please sign in to join a club.');
-    const db = loadDb();
-    const key = email.trim().toLowerCase();
-    const bucket = getUserBucket(db, key);
-    const list = bucket.joinedClubIds || [];
-    const joined = list.includes(clubId);
-    bucket.joinedClubIds = joined
-      ? list.filter((id) => id !== clubId)
-      : [clubId, ...list];
-    db.users[key] = bucket;
-    saveDb(db);
-    return { joined: !joined, userState: bucket };
-  },
-
-  async createClubRequest(email, userName, { name, category, description, schedule }) {
-    await delay(240);
-    if (!email) throw new Error('Please sign in to request a new club.');
-    const db = loadDb();
-    const key = email.trim().toLowerCase();
-    const bucket = getUserBucket(db, key);
-
-    const newClub = {
-      id: `club-custom-${Date.now()}`,
-      name: name.trim(),
-      category,
-      schedule: schedule.trim(),
-      memberCount: 1,
-      nextMeetup: schedule.trim(),
-      location: 'Central Oakwood Library · Community Room',
-      description: description.trim(),
-      coverGradient: 'var(--area-gradient-sage)',
-      membersPreview: [userName || 'You'],
-      meetups: [
-        {
-          id: `mp-custom-${Date.now()}`,
-          title: 'Kickoff Gathering & Tea',
-          dateISO: new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10),
-          dateLabel: new Date(Date.now() + 86400000 * 7).toLocaleDateString('en-US', {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          }),
-          time: '6:00 PM – 7:30 PM',
-          location: 'Central Oakwood Library · Community Room',
-          topic: 'Meet fellow members & plan our monthly rhythm',
-          attendees: 1,
-        },
-      ],
-      announcements: [
-        {
-          id: `ann-custom-${Date.now()}`,
-          author: userName || 'Club Founder',
-          role: 'Club Organizer · Pending Review',
-          dateLabel: 'Just now',
-          message: 'Club proposal submitted! Neighbors can already preview and RSVP.',
-        },
-      ],
-      sharedBookIds: [],
-      sharedProjects: [],
-      isPendingApproval: true,
-    };
-
-    bucket.createdClubs = [newClub, ...(bucket.createdClubs || [])];
-    bucket.joinedClubIds = [newClub.id, ...(bucket.joinedClubIds || [])];
-    db.users[key] = bucket;
-    saveDb(db);
-    return { club: newClub, userState: bucket };
-  },
-
-  async postClubMessage(clubId, authorName, message) {
-    await delay(140);
-    const db = loadDb();
-    const item = {
-      id: `ann-${Date.now()}`,
-      author: authorName || 'Member',
-      role: 'Club Member',
-      dateLabel: 'Just now',
-      message: message.trim(),
-    };
-    db.clubAnnouncements[clubId] = [item, ...(db.clubAnnouncements[clubId] || [])];
-    saveDb(db);
-    return item;
-  },
-
-  async getTableAvailability(tableTypeId, dateStr, email) {
-    await delay(260);
-    const tableType =
-      HOBBY_TABLE_TYPES.find((t) => t.id === tableTypeId) || HOBBY_TABLE_TYPES[0];
-    const defaults = getDefaultBookedHours(`hobby-${tableType.id}`, dateStr);
-    const db = loadDb();
-    const bucket = email ? getUserBucket(db, email) : createEmptyUserState();
-    const userHours = (bucket.tableBookings || [])
-      .filter(
-        (b) =>
-          b.tableTypeId === tableType.id &&
-          b.dateStr === dateStr &&
-          b.status !== 'Cancelled'
-      )
-      .flatMap((b) =>
-        Array.from({ length: b.duration }, (_, idx) => b.startHour + idx)
+    if (Booked_Places > remainingPlaces) {
+      throw new Error(
+        `Only ${remainingPlaces} place(s) remaining for ${listing.Type} in this time window.`
       );
-    return Array.from(new Set([...defaults, ...userHours]));
-  },
+    }
 
-  async reserveHobbyTable(email, bookingPayload) {
-    await delay(220);
-    if (!email) throw new Error('Please sign in to confirm a hobby table reservation.');
-    const db = loadDb();
-    const key = email.trim().toLowerCase();
-    const bucket = getUserBucket(db, key);
+    const validatedEquip = [];
+    for (const sel of equipmentSelections) {
+      const qty = Number(sel.Booked_Quantity || 0);
+      if (qty <= 0) continue;
+      const ae = AVAILABLE_EQUIPMENT.find(
+        (e) => e.Available_Equipment_ID === sel.Available_Equipment_ID && e.Hub_ID === listing.Hub_ID
+      );
+      if (!ae) throw new Error('Invalid equipment item selected for this Hub.');
+
+      const usedEquipQty = overlapBookings
+        .filter((b) => b.Hub_ID === listing.Hub_ID)
+        .reduce((sum, b) => {
+          const item = (b.Equipment_Bookings || []).find(
+            (eb) => eb.Available_Equipment_ID === ae.Available_Equipment_ID
+          );
+          return sum + Number(item?.Booked_Quantity || 0);
+        }, 0);
+
+      const remainingEq = Math.max(0, ae.Quantity - usedEquipQty);
+      if (qty > remainingEq) {
+        throw new Error(`Only ${remainingEq} unit(s) of "${ae.Name}" left for that slot.`);
+      }
+
+      validatedEquip.push({
+        Available_Equipment_ID: ae.Available_Equipment_ID,
+        Equipment_ID: ae.Equipment_ID,
+        Name: ae.Name,
+        Booked_Quantity: qty,
+        Price_per_hour: ae.Price_per_hour,
+      });
+    }
+
+    const roomPrice = Number(room?.Price_per_hour ?? listing.Price_per_hour ?? 14);
+    const equipHourly = validatedEquip.reduce(
+      (sum, item) => sum + item.Price_per_hour * item.Booked_Quantity,
+      0
+    );
+    const Total_Price = Number(((roomPrice + equipHourly) * Duration_Hours).toFixed(2));
 
     const record = {
-      id: `htb-${Date.now()}`,
-      bookingRef: `TBL-${Math.floor(10000 + Math.random() * 89999)}`,
-      ...bookingPayload,
-      timeRange: `${formatHour(bookingPayload.startHour)} – ${formatHour(
-        bookingPayload.startHour + bookingPayload.duration
-      )}`,
-      status: 'Confirmed',
-      createdAt: new Date().toISOString(),
+      Booking_ID: `HB-${Math.floor(1000 + Math.random() * 9000)}`,
+      Booking_Subtype: 'Hobby_Booking',
+      Client_Email: email.toLowerCase(),
+      Listing_ID: listing.Listing_ID,
+      Listing_Type: listing.Type,
+      Hub_ID: hub?.Hub_ID || listing.Hub_ID,
+      Hub_Name: hub?.Hub_Name || '',
+      Hub_Location: hub?.Location || '',
+      Room_ID: room?.Room_ID || listing.Room_ID,
+      Room_Name: room?.Name || '',
+      Date: dateStr,
+      Date_Label: formatDateShort(dateStr),
+      Start_Time: `${pad2(Start_Hour)}:00`,
+      End_Time: `${pad2(Start_Hour + Duration_Hours)}:00`,
+      Start_Hour,
+      Duration_Hours,
+      Booked_Places,
+      Room_Price_per_hour: roomPrice,
+      Total_Price,
+      Equipment_Bookings: validatedEquip,
     };
 
-    bucket.tableBookings = [record, ...(bucket.tableBookings || [])];
-    db.users[key] = bucket;
-    saveDb(db);
-    return { booking: record, userState: bucket };
+    const userList = ensureClientBookings(db, email);
+    db.byEmail[email.toLowerCase()] = [record, ...userList];
+    writeDb(db);
+    return record;
   },
 
-  async cancelTableBooking(email, bookingId) {
-    await delay(160);
-    if (!email) throw new Error('Session expired.');
-    const db = loadDb();
-    const key = email.trim().toLowerCase();
-    const bucket = getUserBucket(db, key);
-    bucket.tableBookings = (bucket.tableBookings || []).map((b) =>
-      b.id === bookingId ? { ...b, status: 'Cancelled' } : b
-    );
-    db.users[key] = bucket;
-    saveDb(db);
-    return bucket;
-  },
-
-  async toggleProjectLike(email, projectId) {
-    await delay(100);
-    if (!email) throw new Error('Please sign in to like projects.');
-    const db = loadDb();
-    const key = email.trim().toLowerCase();
-    const bucket = getUserBucket(db, key);
-    const list = bucket.likedProjectIds || [];
-    const liked = list.includes(projectId);
-    bucket.likedProjectIds = liked
-      ? list.filter((id) => id !== projectId)
-      : [projectId, ...list];
-    db.users[key] = bucket;
-    saveDb(db);
-    return { liked: !liked, userState: bucket };
-  },
-
-  async submitShowcaseProject(email, authorName, { title, hobbyTag, description, imageUrl }) {
-    await delay(240);
-    if (!email) throw new Error('Please sign in to submit a project.');
-    const db = loadDb();
-    const key = email.trim().toLowerCase();
-    const bucket = getUserBucket(db, key);
-
-    const project = {
-      id: `sc-user-${Date.now()}`,
-      title: title.trim(),
-      hobbyTag,
-      author: authorName || 'AREA Member',
-      description: description.trim(),
-      imageUrl: imageUrl || '',
-      coverGradient: 'var(--area-gradient-amber-soft)',
-      likes: 1,
-      aspect: 'medium',
-      status: 'Pending review',
-      createdAt: new Date().toISOString(),
-    };
-
-    bucket.userProjects = [project, ...(bucket.userProjects || [])];
-    bucket.likedProjectIds = [project.id, ...(bucket.likedProjectIds || [])];
-    db.users[key] = bucket;
-    saveDb(db);
-    return { project, userState: bucket };
+  /**
+   * Cancelling a Booking deletes it completely (no status column added to Booking)
+   * so Listed_Booking.Available_Places and Available_Equipment quantities are automatically restored.
+   */
+  async deleteHobbyBooking(email, Booking_ID) {
+    await delay(140);
+    if (!email) return [];
+    const db = readDb();
+    const key = email.toLowerCase();
+    const list = ensureClientBookings(db, key);
+    const nextList = list.filter((b) => b.Booking_ID !== Booking_ID);
+    db.byEmail[key] = nextList;
+    writeDb(db);
+    return nextList;
   },
 };
 
 /**
- * Generates and downloads an .ics calendar invite for workshops or hobby tables.
+ * Downloads an .ics calendar file for a Booking.
  */
-export function downloadCalendarEvent({ title, dateISO, startTimeLabel, durationHours = 2, location, description }) {
-  const cleanDate = (dateISO || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
-  let startHour = 10;
-  let startMin = 0;
-  if (typeof startTimeLabel === 'number') {
-    startHour = startTimeLabel;
-  } else if (typeof startTimeLabel === 'string') {
-    const match = startTimeLabel.match(/(\d+):(\d+)\s*(AM|PM)?/i);
-    if (match) {
-      startHour = Number(match[1]);
-      startMin = Number(match[2]);
-      const mer = (match[3] || '').toUpperCase();
-      if (mer === 'PM' && startHour < 12) startHour += 12;
-      if (mer === 'AM' && startHour === 12) startHour = 0;
-    }
-  }
-  const endTotalMins = startHour * 60 + startMin + Math.round(durationHours * 60);
-  const endHour = Math.floor(endTotalMins / 60) % 24;
-  const endMin = endTotalMins % 60;
-
+export function downloadCalendarEvent({
+  title,
+  dateISO,
+  startHour = 10,
+  durationHours = 2,
+  location = 'AREA Hobby Hub',
+  description = '',
+}) {
+  const cleanDate = String(dateISO || '2026-12-10').replace(/-/g, '');
   const pad = (n) => String(n).padStart(2, '0');
-  const dtStart = `${cleanDate}T${pad(startHour)}${pad(startMin)}00`;
-  const dtEnd = `${cleanDate}T${pad(endHour)}${pad(endMin)}00`;
+  const startStr = `${cleanDate}T${pad(startHour)}0000`;
+  const endStr = `${cleanDate}T${pad(startHour + Number(durationHours || 2))}0000`;
 
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//AREA BookHub//Hobby Hub//EN',
     'BEGIN:VEVENT',
-    `UID:area-${Date.now()}@area.library`,
-    `DTSTAMP:${cleanDate}T090000`,
-    `DTSTART:${dtStart}`,
-    `DTEND:${dtEnd}`,
-    `SUMMARY:${title.replace(/\n/g, ' ')}`,
-    `LOCATION:${(location || 'AREA Hobby Hub').replace(/\n/g, ' ')}`,
-    `DESCRIPTION:${(description || 'Reserved via AREA Hobby Hub').replace(/\n/g, ' ')}`,
+    `UID:${Date.now()}@area.library`,
+    `DTSTAMP:${cleanDate}T090000Z`,
+    `DTSTART:${startStr}`,
+    `DTEND:${endStr}`,
+    `SUMMARY:${title}`,
+    `LOCATION:${location}`,
+    `DESCRIPTION:${description.replace(/\r?\n/g, ' ')}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
 
   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.ics`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.ics`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }

@@ -4,20 +4,25 @@ import {
   CalendarPlus,
   CheckCircle2,
   Clock,
-  Coffee,
   Minus,
   Plus,
   ShoppingBag,
   Sparkles,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useHobby } from '../../context/HobbyContext';
 import { Link, useRouter } from '../../context/RouterContext';
 import { formatHour } from '../../data/catalog';
-import { HOBBY_TABLE_TYPES, TABLE_ADDONS } from '../../data/hobbyData';
-import { downloadCalendarEvent, hobbyService } from '../../services/hobbyService';
+import { HOBBY_CATEGORIES, HOBBY_HUBS, HOBBY_ROOMS } from '../../data/hobbyData';
+import {
+  downloadCalendarEvent,
+  formatHourRange,
+  hobbyService,
+} from '../../services/hobbyService';
+import { getNowDate, getTodayIso } from '../../utils/clock';
 import AvailabilityGrid from './AvailabilityGrid';
 import styles from './TableBookingForm.module.css';
 
@@ -28,38 +33,67 @@ function toDateStr(date) {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * ERD-aligned Hobby_Booking creation form:
+ * Selects Listed_Booking (Room + Hobby_Hub), Date, Start_Time, End_Time,
+ * Booked_Places (capped by Available_Places), and Available_Equipment quantities (Booked_Quantity).
+ */
 export default function TableBookingForm() {
   const { user, isAuthenticated } = useAuth();
   const { addToCart, notify } = useArea();
-  const { reserveHobbyTable } = useHobby();
-  const { pathname, search, navigate } = useRouter();
+  const { listedBookings, createHobbyBooking } = useHobby();
+  const { pathname, search, searchParams, navigate } = useRouter();
 
-  const [selectedTypeId, setSelectedTypeId] = useState(HOBBY_TABLE_TYPES[0].id);
+  const initialCat = searchParams.get('category') || 'All';
+  const [selectedCategory, setSelectedCategory] = useState(initialCat);
+
+  const visibleListings = useMemo(() => {
+    if (selectedCategory === 'All') return listedBookings;
+    return listedBookings.filter((lb) =>
+      (lb.Hobby_Category_IDs || []).includes(selectedCategory)
+    );
+  }, [listedBookings, selectedCategory]);
+
+  const [selectedListingId, setSelectedListingId] = useState(
+    () => searchParams.get('listing') || listedBookings[0]?.Listing_ID || 'LB-301'
+  );
+
+  useEffect(() => {
+    if (visibleListings.length > 0 && !visibleListings.some((l) => l.Listing_ID === selectedListingId)) {
+      setSelectedListingId(visibleListings[0].Listing_ID);
+    }
+  }, [visibleListings, selectedListingId]);
+
+  const listing =
+    listedBookings.find((lb) => lb.Listing_ID === selectedListingId) || listedBookings[0];
+  const hub = HOBBY_HUBS.find((h) => h.Hub_ID === listing?.Hub_ID) || HOBBY_HUBS[0];
+  const room = HOBBY_ROOMS.find((r) => r.Room_ID === listing?.Room_ID) || HOBBY_ROOMS[0];
+
   const [selectedDate, setSelectedDate] = useState(() => {
-    const d = new Date();
+    const d = getNowDate();
     d.setHours(0, 0, 0, 0);
     return d;
   });
   const [startHour, setStartHour] = useState(null);
   const [duration, setDuration] = useState(2);
-  const [partySize, setPartySize] = useState(2);
-  const [selectedAddOns, setSelectedAddOns] = useState([]);
-  const [notes, setNotes] = useState('');
-  const [bookedHours, setBookedHours] = useState([]);
+  const [bookedPlaces, setBookedPlaces] = useState(1);
+  const [equipmentQtyMap, setEquipmentQtyMap] = useState({});
+  const [snapshot, setSnapshot] = useState({
+    Remaining_Places: listing?.Available_Places || 0,
+    fullHours: [],
+    equipment: [],
+  });
   const [availLoading, setAvailLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [confirmedRecord, setConfirmedRecord] = useState(null);
 
-  const tableType =
-    HOBBY_TABLE_TYPES.find((t) => t.id === selectedTypeId) || HOBBY_TABLE_TYPES[0];
-
   const dateStr = toDateStr(selectedDate);
-  const todayStr = toDateStr(new Date());
-  const isClosedDay = tableType.closedWeekdays.includes(selectedDate.getDay());
+  const todayStr = getTodayIso();
+  const isClosedDay = (hub?.closedWeekdays || []).includes(selectedDate.getDay());
 
   const upcomingDays = useMemo(() => {
-    const today = new Date();
+    const today = getNowDate();
     today.setHours(0, 0, 0, 0);
     return Array.from({ length: 14 }, (_, idx) => {
       const d = new Date(today);
@@ -69,13 +103,23 @@ export default function TableBookingForm() {
   }, []);
 
   useEffect(() => {
+    if (!listing) return undefined;
     let active = true;
     setAvailLoading(true);
-    setStartHour(null);
     hobbyService
-      .getTableAvailability(selectedTypeId, dateStr, user?.email)
-      .then((hours) => {
-        if (active) setBookedHours(hours);
+      .getAvailabilitySnapshot({
+        Listing_ID: listing.Listing_ID,
+        Date: dateStr,
+        Start_Hour: startHour ?? hub.startHour,
+        Duration_Hours: duration,
+      })
+      .then((res) => {
+        if (active) {
+          setSnapshot(res);
+          setBookedPlaces((prev) =>
+            Math.max(1, Math.min(prev, Math.max(1, res.Remaining_Places)))
+          );
+        }
       })
       .finally(() => {
         if (active) setAvailLoading(false);
@@ -83,21 +127,21 @@ export default function TableBookingForm() {
     return () => {
       active = false;
     };
-  }, [selectedTypeId, dateStr, user?.email]);
+  }, [listing, dateStr, startHour, duration, hub.startHour]);
 
   const allHours = useMemo(
     () =>
       Array.from(
-        { length: tableType.endHour - tableType.startHour },
-        (_, i) => tableType.startHour + i
+        { length: Math.max(1, hub.endHour - hub.startHour) },
+        (_, i) => hub.startHour + i
       ),
-    [tableType]
+    [hub.startHour, hub.endHour]
   );
 
   const isRangeFree = (start, hrs) => {
-    if (start + hrs > tableType.endHour) return false;
+    if (start + hrs > hub.endHour) return false;
     for (let h = start; h < start + hrs; h += 1) {
-      if (bookedHours.includes(h)) return false;
+      if (snapshot.fullHours.includes(h)) return false;
     }
     return true;
   };
@@ -112,35 +156,41 @@ export default function TableBookingForm() {
   })();
 
   const handleSelectHour = (hour) => {
-    if (bookedHours.includes(hour) || isClosedDay) return;
+    if (snapshot.fullHours.includes(hour) || isClosedDay) return;
     setError('');
-    if (startHour === null) {
+    if (startHour === null || hour < startHour || !isRangeFree(startHour, hour - startHour + 1)) {
       setStartHour(hour);
       setDuration(1);
-      return;
-    }
-    if (hour > startHour) {
+    } else {
       const span = hour - startHour + 1;
-      if (span <= 5 && isRangeFree(startHour, span)) {
-        setDuration(span);
-        return;
-      }
+      setDuration(Math.min(5, span));
     }
-    setStartHour(hour);
-    setDuration(1);
   };
 
-  const toggleAddOn = (id) => {
-    setSelectedAddOns((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+  const setEquipmentQty = (availEqId, delta, maxQty) => {
+    setEquipmentQtyMap((prev) => {
+      const next = Math.max(0, Math.min(maxQty, (prev[availEqId] || 0) + delta));
+      return { ...prev, [availEqId]: next };
+    });
   };
 
-  const addOnObjects = TABLE_ADDONS.filter((a) => selectedAddOns.includes(a.id));
-  const addOnsCost = addOnObjects.reduce((sum, a) => sum + a.price, 0);
-  const tableCost = tableType.hourlyPrice * duration;
-  const totalPrice = tableCost + addOnsCost;
+  const selectedEquipmentItems = useMemo(() => {
+    return (snapshot.equipment || [])
+      .map((eq) => ({
+        ...eq,
+        Booked_Quantity: Math.min(eq.Remaining_Quantity, equipmentQtyMap[eq.Available_Equipment_ID] || 0),
+      }))
+      .filter((eq) => eq.Booked_Quantity > 0);
+  }, [snapshot.equipment, equipmentQtyMap]);
 
+  const roomHourlyPrice = Number(room?.Price_per_hour ?? listing?.Price_per_hour ?? 14);
+  const roomSubtotal = roomHourlyPrice * duration;
+  const equipHourlyTotal = selectedEquipmentItems.reduce(
+    (sum, eq) => sum + eq.Price_per_hour * eq.Booked_Quantity,
+    0
+  );
+  const equipSubtotal = equipHourlyTotal * duration;
+  const totalPrice = Number((roomSubtotal + equipSubtotal).toFixed(2));
   const readableDate = selectedDate.toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
@@ -150,49 +200,45 @@ export default function TableBookingForm() {
 
   const validate = () => {
     if (isClosedDay) {
-      setError(`${tableType.studioName} is closed on this day. Please choose another date.`);
+      setError(`${hub.Hub_Name} is closed on this day. Please choose another date.`);
       return false;
     }
     if (startHour === null) {
-      setError('Please pick an available start time from the availability grid.');
+      setError('Please select a starting hour slot.');
       return false;
     }
-    if (!isRangeFree(startHour, duration)) {
-      setError('Selected duration overlaps an existing reservation.');
+    if (snapshot.Remaining_Places < 1 || bookedPlaces > snapshot.Remaining_Places) {
+      setError('No Available_Places remaining for that slot.');
       return false;
     }
+    setError('');
     return true;
   };
 
   const handleConfirm = async () => {
+    if (!validate()) return;
     if (!isAuthenticated) {
-      notify('Please sign in to reserve a hobby table', 'info');
-      navigate(
-        `/auth?mode=signin&redirect=${encodeURIComponent(`${pathname}${search || ''}`)}`
-      );
+      notify('Please sign in to confirm your Hobby Booking', 'info');
+      navigate(`/auth?mode=signin&redirect=${encodeURIComponent(pathname + search)}`);
       return;
     }
-    if (!validate()) return;
     setSubmitting(true);
     try {
-      const record = await reserveHobbyTable({
-        tableTypeId: tableType.id,
-        tableTypeName: tableType.name,
-        studioName: tableType.studioName,
-        dateStr,
-        dateLabel: readableDate,
-        startHour,
-        duration,
-        partySize,
-        addOnIds: addOnObjects.map((a) => a.id),
-        addOnLabels: addOnObjects.map((a) => a.label),
-        total: totalPrice,
-        notes: notes.trim(),
+      const record = await createHobbyBooking({
+        Listing_ID: listing.Listing_ID,
+        Date: dateStr,
+        Start_Hour: startHour,
+        Duration_Hours: duration,
+        Booked_Places: bookedPlaces,
+        equipmentSelections: selectedEquipmentItems.map((eq) => ({
+          Available_Equipment_ID: eq.Available_Equipment_ID,
+          Booked_Quantity: eq.Booked_Quantity,
+        })),
       });
       setConfirmedRecord(record);
-      notify(`${tableType.name} reserved (${record.bookingRef})`);
+      notify(`Hobby Booking ${record.Booking_ID} confirmed`);
     } catch (err) {
-      setError(err.message || 'Could not confirm your table booking.');
+      setError(err.message || 'Unable to create Hobby Booking.');
     } finally {
       setSubmitting(false);
     }
@@ -201,24 +247,29 @@ export default function TableBookingForm() {
   const handleAddToCart = () => {
     if (!validate()) return;
     addToCart({
-      id: `ht-${Date.now()}`,
+      id: `hb-cart-${listing.Listing_ID}-${dateStr}-${startHour}-${Date.now()}`,
       kind: 'hobby-table',
-      title: `${tableType.name} · ${tableType.studioName}`,
-      tableTypeId: tableType.id,
-      tableTypeName: tableType.name,
-      studioName: tableType.studioName,
-      dateStr,
+      title: `${listing.Type} · ${hub.Hub_Name}`,
+      Listing_ID: listing.Listing_ID,
+      Hub_ID: hub.Hub_ID,
+      Hub_Name: hub.Hub_Name,
+      Room_ID: room.Room_ID,
+      Room_Name: room.Name,
+      Date: dateStr,
       dateLabel: readableDate,
-      startHour,
-      duration,
-      timeRange: `${formatHour(startHour)} – ${formatHour(startHour + duration)}`,
-      partySize,
-      addOnIds: addOnObjects.map((a) => a.id),
-      addOnLabels: addOnObjects.map((a) => a.label),
+      Start_Hour: startHour,
+      Duration_Hours: duration,
+      timeRange: formatHourRange(startHour, duration),
+      Booked_Places: bookedPlaces,
+      equipmentSelections: selectedEquipmentItems.map((eq) => ({
+        Available_Equipment_ID: eq.Available_Equipment_ID,
+        Equipment_ID: eq.Equipment_ID,
+        Name: eq.Name,
+        Booked_Quantity: eq.Booked_Quantity,
+        Price_per_hour: eq.Price_per_hour,
+      })),
       total: totalPrice,
-      notes: notes.trim(),
     });
-    notify(`${tableType.name} added to cart`);
   };
 
   if (confirmedRecord) {
@@ -227,39 +278,46 @@ export default function TableBookingForm() {
         <div className={styles.confirmIcon} aria-hidden="true">
           <CheckCircle2 size={32} />
         </div>
-        <h2 className={styles.confirmTitle}>Hobby Table Reserved</h2>
+        <h2 className={styles.confirmTitle}>Hobby Booking Confirmed</h2>
         <p className={styles.confirmRef}>
-          Reference: <strong>{confirmedRecord.bookingRef}</strong>
+          Booking ID: <strong>{confirmedRecord.Booking_ID}</strong> · Listing{' '}
+          <strong>{confirmedRecord.Listing_ID}</strong>
         </p>
 
         <div className={styles.summaryBox}>
           <div className={styles.summaryRow}>
-            <span>Table</span>
-            <strong>{confirmedRecord.tableTypeName}</strong>
+            <span>Hobby Hub &amp; Room</span>
+            <strong>
+              {confirmedRecord.Hub_Name} · {confirmedRecord.Room_Name}
+            </strong>
           </div>
           <div className={styles.summaryRow}>
-            <span>Studio</span>
-            <strong>{confirmedRecord.studioName}</strong>
+            <span>Listed Booking Type</span>
+            <strong>{confirmedRecord.Listing_Type}</strong>
           </div>
           <div className={styles.summaryRow}>
             <span>Date &amp; Time</span>
             <strong>
-              {confirmedRecord.dateLabel} · {confirmedRecord.timeRange}
+              {confirmedRecord.Date_Label} · {confirmedRecord.Start_Time} – {confirmedRecord.End_Time}
             </strong>
           </div>
           <div className={styles.summaryRow}>
-            <span>Party Size</span>
-            <strong>{confirmedRecord.partySize} makers</strong>
+            <span>Booked Places</span>
+            <strong>{confirmedRecord.Booked_Places} place(s)</strong>
           </div>
-          {confirmedRecord.addOnLabels.length > 0 && (
+          {confirmedRecord.Equipment_Bookings?.length > 0 && (
             <div className={styles.summaryRow}>
-              <span>Add-ons</span>
-              <strong>{confirmedRecord.addOnLabels.join(', ')}</strong>
+              <span>Available Equipment</span>
+              <strong>
+                {confirmedRecord.Equipment_Bookings.map(
+                  (eq) => `${eq.Name} ×${eq.Booked_Quantity}`
+                ).join(', ')}
+              </strong>
             </div>
           )}
           <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
-            <span>Total</span>
-            <strong>${confirmedRecord.total.toFixed(2)}</strong>
+            <span>Total Price</span>
+            <strong>${Number(confirmedRecord.Total_Price).toFixed(2)}</strong>
           </div>
         </div>
 
@@ -268,12 +326,12 @@ export default function TableBookingForm() {
             type="button"
             onClick={() => {
               downloadCalendarEvent({
-                title: `${confirmedRecord.tableTypeName} at ${confirmedRecord.studioName}`,
-                dateISO: confirmedRecord.dateStr,
-                startTimeLabel: confirmedRecord.startHour,
-                durationHours: confirmedRecord.duration,
-                location: confirmedRecord.studioName,
-                description: `Hobby table booking (${confirmedRecord.bookingRef})`,
+                title: `${confirmedRecord.Listing_Type} at ${confirmedRecord.Hub_Name}`,
+                dateISO: confirmedRecord.Date,
+                startHour: confirmedRecord.Start_Hour,
+                durationHours: confirmedRecord.Duration_Hours,
+                location: confirmedRecord.Hub_Location || confirmedRecord.Hub_Name,
+                description: `Booking_ID: ${confirmedRecord.Booking_ID}`,
               });
               notify('Calendar invite (.ics) downloaded');
             }}
@@ -290,10 +348,11 @@ export default function TableBookingForm() {
             onClick={() => {
               setConfirmedRecord(null);
               setStartHour(null);
+              setEquipmentQtyMap({});
             }}
             className={styles.secondaryBtn}
           >
-            Book Another Table
+            Reserve Another Table
           </button>
         </div>
       </div>
@@ -302,41 +361,63 @@ export default function TableBookingForm() {
 
   return (
     <div className={styles.layout}>
-      {/* Step 1: Table Type */}
       <div className={styles.mainCol}>
+        {/* Category filter + Step 1: Listed_Booking & Room */}
         <section className={styles.panel}>
           <h2 className={styles.stepHeading}>
             <Sparkles size={17} aria-hidden="true" />
-            <span>1. Choose Table Type</span>
+            <span>1. Choose Listed Booking &amp; Studio Room</span>
           </h2>
 
+          <div className={styles.filterPills} role="group" aria-label="Filter by Hobby Category">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('All')}
+              className={`${styles.typePill} ${selectedCategory === 'All' ? styles.typePillActive : ''}`}
+            >
+              All Categories
+            </button>
+            {HOBBY_CATEGORIES.map((cat) => (
+              <button
+                key={cat.Category_ID}
+                type="button"
+                onClick={() => setSelectedCategory(cat.Category_ID)}
+                className={`${styles.typePill} ${selectedCategory === cat.Category_ID ? styles.typePillActive : ''}`}
+              >
+                {cat.Name}
+              </button>
+            ))}
+          </div>
+
           <div className={styles.tableTypesGrid}>
-            {HOBBY_TABLE_TYPES.map((t) => {
-              const active = t.id === selectedTypeId;
+            {visibleListings.map((lb) => {
+              const active = lb.Listing_ID === listing?.Listing_ID;
               return (
                 <button
-                  key={t.id}
+                  key={lb.Listing_ID}
                   type="button"
                   aria-pressed={active}
                   onClick={() => {
-                    setSelectedTypeId(t.id);
-                    setPartySize((p) => Math.min(p, t.maxSeats));
+                    setSelectedListingId(lb.Listing_ID);
+                    setStartHour(null);
+                    setEquipmentQtyMap({});
                     setError('');
                   }}
                   className={`${styles.typeCard} ${active ? styles.typeCardActive : ''}`}
                 >
                   <div className={styles.typeTop}>
-                    <strong className={styles.typeName}>{t.name}</strong>
-                    <span className={styles.typePrice}>${t.hourlyPrice}/hr</span>
+                    <strong className={styles.typeName}>{lb.Type}</strong>
+                    <span className={styles.typePrice}>${lb.Price_per_hour}/hr</span>
                   </div>
-                  <p className={styles.typeStudio}>{t.studioName}</p>
-                  <p className={styles.typeDesc}>{t.description}</p>
+                  <p className={styles.typeStudio}>
+                    {lb.Hub_Name} · {lb.Room_Name}
+                  </p>
+                  <p className={styles.typeDesc}>{lb.Description}</p>
                   <div className={styles.typePills}>
-                    {t.highlights.map((hl) => (
-                      <span key={hl} className={styles.typePill}>
-                        {hl}
-                      </span>
-                    ))}
+                    <span className={styles.typePill}>
+                      Available Places: {lb.Available_Places}
+                    </span>
+                    <span className={styles.typePill}>ID: {lb.Listing_ID}</span>
                   </div>
                 </button>
               );
@@ -349,7 +430,7 @@ export default function TableBookingForm() {
           <div className={styles.panelHeaderRow}>
             <h2 className={styles.stepHeading}>
               <CalendarDays size={17} aria-hidden="true" />
-              <span>2. Date &amp; Availability</span>
+              <span>2. Date, Start &amp; End Time</span>
             </h2>
             <input
               type="date"
@@ -360,10 +441,11 @@ export default function TableBookingForm() {
                 const parsed = new Date(`${e.target.value}T00:00:00`);
                 if (!Number.isNaN(parsed.getTime())) {
                   setSelectedDate(parsed);
+                  setStartHour(null);
                   setError('');
                 }
               }}
-              aria-label="Choose custom table reservation date"
+              aria-label="Choose custom reservation date"
               className={styles.dateInput}
             />
           </div>
@@ -371,7 +453,7 @@ export default function TableBookingForm() {
           <div className={styles.dateStrip}>
             {upcomingDays.map((d) => {
               const ds = toDateStr(d);
-              const closed = tableType.closedWeekdays.includes(d.getDay());
+              const closed = (hub?.closedWeekdays || []).includes(d.getDay());
               const selected = ds === dateStr;
               return (
                 <button
@@ -380,6 +462,7 @@ export default function TableBookingForm() {
                   disabled={closed}
                   onClick={() => {
                     setSelectedDate(d);
+                    setStartHour(null);
                     setError('');
                   }}
                   className={`${styles.dateChip} ${
@@ -402,7 +485,7 @@ export default function TableBookingForm() {
 
           <AvailabilityGrid
             allHours={allHours}
-            bookedHours={bookedHours}
+            bookedHours={snapshot.fullHours}
             startHour={startHour}
             duration={duration}
             isClosedDay={isClosedDay}
@@ -418,8 +501,8 @@ export default function TableBookingForm() {
                 </p>
                 <p className={styles.stepperSub}>
                   {startHour === null
-                    ? 'Select a start slot'
-                    : `${formatHour(startHour)} – ${formatHour(startHour + duration)}`}
+                    ? 'Select a start hour'
+                    : formatHourRange(startHour, duration)}
                 </p>
               </div>
               <div className={styles.stepperControls}>
@@ -448,27 +531,31 @@ export default function TableBookingForm() {
             <div className={styles.stepperCard}>
               <div>
                 <p className={styles.stepperLabel}>
-                  <Users size={14} aria-hidden="true" /> Party Size
+                  <Users size={14} aria-hidden="true" /> Places Needed
                 </p>
-                <p className={styles.stepperSub}>Up to {tableType.maxSeats} makers</p>
+                <p className={styles.stepperSub}>
+                  {snapshot.Remaining_Places} Available Places
+                </p>
               </div>
               <div className={styles.stepperControls}>
                 <button
                   type="button"
-                  aria-label="Decrease party size"
-                  disabled={partySize <= 1}
-                  onClick={() => setPartySize((p) => Math.max(1, p - 1))}
+                  aria-label="Decrease booked places"
+                  disabled={bookedPlaces <= 1}
+                  onClick={() => setBookedPlaces((p) => Math.max(1, p - 1))}
                   className={styles.stepBtn}
                 >
                   <Minus size={14} />
                 </button>
-                <span className={styles.stepVal}>{partySize}</span>
+                <span className={styles.stepVal}>{bookedPlaces}</span>
                 <button
                   type="button"
-                  aria-label="Increase party size"
-                  disabled={partySize >= tableType.maxSeats}
+                  aria-label="Increase booked places"
+                  disabled={bookedPlaces >= Math.max(1, snapshot.Remaining_Places)}
                   onClick={() =>
-                    setPartySize((p) => Math.min(tableType.maxSeats, p + 1))
+                    setBookedPlaces((p) =>
+                      Math.min(Math.max(1, snapshot.Remaining_Places), p + 1)
+                    )
                   }
                   className={styles.stepBtn}
                 >
@@ -479,62 +566,82 @@ export default function TableBookingForm() {
           </div>
         </section>
 
-        {/* Step 3: Add-ons & Notes */}
+        {/* Step 3: Available_Equipment with Booked_Quantity */}
         <section className={styles.panel}>
           <h2 className={styles.stepHeading}>
-            <Coffee size={17} aria-hidden="true" />
-            <span>3. Table Add-ons &amp; Notes</span>
+            <Wrench size={17} aria-hidden="true" />
+            <span>3. Available Equipment (Booked Quantity)</span>
           </h2>
 
-          <div className={styles.addonsGrid}>
-            {TABLE_ADDONS.map((addon) => {
-              const checked = selectedAddOns.includes(addon.id);
-              return (
-                <label
-                  key={addon.id}
-                  className={`${styles.addonCard} ${
-                    checked ? styles.addonCardChecked : ''
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleAddOn(addon.id)}
-                  />
-                  <div className={styles.addonInfo}>
-                    <strong>{addon.label}</strong>
-                    <span>{addon.description}</span>
+          {snapshot.equipment.length === 0 ? (
+            <p className={styles.stepperSub}>No equipment rentals listed at this hub.</p>
+          ) : (
+            <div className={styles.addonsGrid}>
+              {snapshot.equipment.map((eq) => {
+                const qty = Math.min(
+                  eq.Remaining_Quantity,
+                  equipmentQtyMap[eq.Available_Equipment_ID] || 0
+                );
+                return (
+                  <div
+                    key={eq.Available_Equipment_ID}
+                    className={`${styles.addonCard} ${
+                      qty > 0 ? styles.addonCardChecked : ''
+                    }`}
+                  >
+                    <div className={styles.addonInfo}>
+                      <strong>{eq.Name}</strong>
+                      <span>
+                        ${eq.Price_per_hour}/hr · {eq.Remaining_Quantity} of {eq.Quantity} available
+                      </span>
+                    </div>
+                    <div className={styles.stepperControls}>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${eq.Name}`}
+                        disabled={qty <= 0}
+                        onClick={() =>
+                          setEquipmentQty(eq.Available_Equipment_ID, -1, eq.Remaining_Quantity)
+                        }
+                        className={styles.stepBtn}
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <span className={styles.stepVal}>{qty}</span>
+                      <button
+                        type="button"
+                        aria-label={`Add ${eq.Name}`}
+                        disabled={qty >= eq.Remaining_Quantity}
+                        onClick={() =>
+                          setEquipmentQty(eq.Available_Equipment_ID, 1, eq.Remaining_Quantity)
+                        }
+                        className={styles.stepBtn}
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </div>
                   </div>
-                  <span className={styles.addonPrice}>+${addon.price}</span>
-                </label>
-              );
-            })}
-          </div>
-
-          <label className={styles.notesField}>
-            <span>Optional studio notes</span>
-            <textarea
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Need an extra cutting mat, floor lamp, or quiet corner?"
-            />
-          </label>
+                );
+              })}
+            </div>
+          )}
         </section>
       </div>
 
       {/* Summary sidebar */}
-      <aside className={styles.summaryCol} aria-label="Reservation summary">
+      <aside className={styles.summaryCol} aria-label="Booking summary">
         <div className={styles.summaryCard}>
-          <h2 className={styles.summaryTitle}>Table Summary</h2>
+          <h2 className={styles.summaryTitle}>Hobby Booking Summary</h2>
           <div className={styles.summaryList}>
             <div className={styles.summaryRow}>
-              <span>Table</span>
-              <strong>{tableType.name}</strong>
+              <span>Listed Booking</span>
+              <strong>{listing?.Type}</strong>
             </div>
             <div className={styles.summaryRow}>
-              <span>Studio</span>
-              <strong>{tableType.studioName}</strong>
+              <span>Hub &amp; Room</span>
+              <strong>
+                {hub?.Hub_Name} · {room?.Name}
+              </strong>
             </div>
             <div className={styles.summaryRow}>
               <span>Date</span>
@@ -544,28 +651,34 @@ export default function TableBookingForm() {
               <span>Time</span>
               <strong>
                 {startHour === null
-                  ? 'Choose a slot'
+                  ? 'Select start slot'
                   : `${formatHour(startHour)} – ${formatHour(startHour + duration)} (${duration}h)`}
               </strong>
             </div>
             <div className={styles.summaryRow}>
-              <span>Party</span>
-              <strong>{partySize} maker{partySize > 1 ? 's' : ''}</strong>
+              <span>Booked Places</span>
+              <strong>{bookedPlaces} place(s)</strong>
             </div>
             <div className={styles.summaryRow}>
-              <span>Table ({duration}h × ${tableType.hourlyPrice})</span>
-              <span>${tableCost.toFixed(2)}</span>
+              <span>
+                Room ({duration}h × ${roomHourlyPrice}/hr)
+              </span>
+              <span>${roomSubtotal.toFixed(2)}</span>
             </div>
-            {addOnObjects.map((a) => (
-              <div key={a.id} className={styles.summaryRow}>
-                <span>{a.label}</span>
-                <span>${a.price.toFixed(2)}</span>
+            {selectedEquipmentItems.map((eq) => (
+              <div key={eq.Available_Equipment_ID} className={styles.summaryRow}>
+                <span>
+                  {eq.Name} (×{eq.Booked_Quantity} × {duration}h)
+                </span>
+                <span>
+                  ${(eq.Price_per_hour * eq.Booked_Quantity * duration).toFixed(2)}
+                </span>
               </div>
             ))}
           </div>
 
           <div className={styles.summaryTotalBar}>
-            <span>Total</span>
+            <span>Total Price</span>
             <strong>${totalPrice.toFixed(2)}</strong>
           </div>
 
@@ -585,7 +698,7 @@ export default function TableBookingForm() {
               {submitting
                 ? 'Confirming…'
                 : isAuthenticated
-                  ? 'Confirm Table Reservation'
+                  ? 'Confirm Hobby Booking'
                   : 'Sign in to Confirm'}
             </button>
             <button

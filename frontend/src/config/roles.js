@@ -13,17 +13,17 @@ export const ROLES = {
 
 export const ADMIN_ENV_EMAILS = {
   [ROLES.SYSTEM_ADMIN]: (
-    import.meta.env.VITE_SYSTEM_ADMIN_EMAIL || 'admin@yourdomain.com'
+    import.meta.env?.VITE_SYSTEM_ADMIN_EMAIL || 'admin@yourdomain.com'
   )
     .trim()
     .toLowerCase(),
   [ROLES.LIBRARY_ADMIN]: (
-    import.meta.env.VITE_LIBRARY_ADMIN_EMAIL || 'library.admin@area.library'
+    import.meta.env?.VITE_LIBRARY_ADMIN_EMAIL || 'library.admin@area.library'
   )
     .trim()
     .toLowerCase(),
   [ROLES.HUB_ADMIN]: (
-    import.meta.env.VITE_HUB_ADMIN_EMAIL || 'hub.admin@area.library'
+    import.meta.env?.VITE_HUB_ADMIN_EMAIL || 'hub.admin@area.library'
   )
     .trim()
     .toLowerCase(),

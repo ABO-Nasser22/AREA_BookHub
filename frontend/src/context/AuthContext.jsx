@@ -6,49 +6,20 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { BOOKS } from '../data/catalog';
 import { accountService } from '../services/accountService';
-import { sellService } from '../services/sellService';
+import {
+  computeRentalNotices,
+  dismissNoticeClientSide,
+  sendExpiryEmailNotice,
+} from '../services/bookCatalogService';
+import {
+  computeDerivedListingStats,
+  sellService,
+} from '../services/sellService';
+import { getTodayIso } from '../utils/clock';
 import { useArea } from './AreaContext';
 
 const AuthContext = createContext(null);
-
-function normalizeCartOrder(order) {
-  const matchedBook = BOOKS.find(
-    (b) => b.title.toLowerCase() === (order.title || '').toLowerCase()
-  );
-  const isBorrow = order.kind === 'book-borrow';
-  return {
-    id: order.id,
-    orderRef: order.orderRef || 'AREA-NEW',
-    category: isBorrow ? 'borrowed' : 'orders',
-    title: order.title,
-    author: order.author || matchedBook?.author || 'AREA Catalog',
-    coverTone: matchedBook?.coverTone || '#526B40',
-    coverAccent: matchedBook?.coverAccent || '#DCE7CE',
-    format: order.detail || (isBorrow ? 'Lending' : 'Purchase'),
-    orderedDate: new Date(order.createdAt || Date.now()).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }),
-    dueDate: isBorrow
-      ? new Date(Date.now() + 14 * 86400000).toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        })
-      : undefined,
-    total: order.total ?? 0,
-    status: isBorrow ? 'Borrowed' : 'Processing',
-    renewalsLeft: isBorrow ? 2 : 0,
-    trackingSteps: [
-      'Placed via AREA BookHub Cart',
-      isBorrow ? 'Ready for pickup / active lending' : 'Preparing at Oakwood Desk',
-    ],
-    fromAreaCart: true,
-  };
-}
 
 export function AuthProvider({ children }) {
   const area = useArea();
@@ -57,18 +28,19 @@ export function AuthProvider({ children }) {
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState('');
   const [accountBookings, setAccountBookings] = useState([]);
-  const [accountOrders, setAccountOrders] = useState([]);
-  const [wishlist, setWishlist] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [rentals, setRentals] = useState([]);
   const [sellerListings, setSellerListings] = useState([]);
   const [salesLoading, setSalesLoading] = useState(false);
   const [salesError, setSalesError] = useState('');
+  const [clockTick, setClockTick] = useState(0);
 
   const loadSales = useCallback(async (email, options = {}) => {
     if (!email) return;
     setSalesLoading(true);
     setSalesError('');
     try {
-      const data = await sellService.getSellerListings(email, options);
+      const data = await sellService.getUserListings(email, options);
       setSellerListings(data);
     } catch (err) {
       setSalesError(err.message || 'Could not load your listings.');
@@ -88,9 +60,9 @@ export function AuthProvider({ children }) {
           loadSales(email, options),
         ]);
         setUser(data.account);
-        setAccountBookings(data.bookings);
-        setAccountOrders(data.orders);
-        setWishlist(data.wishlist);
+        setAccountBookings(data.bookings || []);
+        setOrders(data.orders || []);
+        setRentals(data.rentals || []);
       } catch (err) {
         setDashboardError(err.message || 'Could not load your account details.');
       } finally {
@@ -119,6 +91,44 @@ export function AuthProvider({ children }) {
     };
   }, [loadDashboard]);
 
+  // Listen to mocked clock updates & window focus to refresh due-date notices & reader checks
+  useEffect(() => {
+    const bump = () => setClockTick((t) => t + 1);
+    window.addEventListener('area:clock-changed', bump);
+    window.addEventListener('focus', bump);
+    const interval = setInterval(bump, 30000);
+    return () => {
+      window.removeEventListener('area:clock-changed', bump);
+      window.removeEventListener('focus', bump);
+      clearInterval(interval);
+    };
+  }, []);
+
+  const todayIso = useMemo(() => getTodayIso(), [clockTick]);
+
+  const expiryNotices = useMemo(() => {
+    if (!user?.email) return [];
+    return computeRentalNotices(rentals, todayIso);
+  }, [user?.email, rentals, todayIso]);
+
+  // Trigger placeholder email notification dispatcher when due-soon / expired notice activates
+  useEffect(() => {
+    if (!user?.email || expiryNotices.length === 0) return;
+    expiryNotices.forEach((n) => {
+      sendExpiryEmailNotice({
+        email: user.email,
+        title: n.Title,
+        kind: n.kind,
+        endDate: n.End_Date,
+      });
+    });
+  }, [user?.email, expiryNotices]);
+
+  const dismissExpiryNotice = useCallback((noticeId) => {
+    dismissNoticeClientSide(noticeId);
+    setClockTick((t) => t + 1);
+  }, []);
+
   const signIn = useCallback(
     async ({ email, password }) => {
       const signedInUser = await accountService.signIn({ email, password });
@@ -145,15 +155,17 @@ export function AuthProvider({ children }) {
   );
 
   const signOut = useCallback(async () => {
+    // Commit any deferred-commit undoable actions immediately before signing out
+    await area.flushPendingUndoActions();
     await accountService.signOut();
     setUser(null);
     setAccountBookings([]);
-    setAccountOrders([]);
-    setWishlist([]);
+    setOrders([]);
+    setRentals([]);
     setSellerListings([]);
     setDashboardError('');
     setSalesError('');
-  }, []);
+  }, [area]);
 
   const refreshDashboard = useCallback(
     (options) => {
@@ -178,7 +190,7 @@ export function AuthProvider({ children }) {
   const submitSellListing = useCallback(
     async (payload) => {
       if (!user?.email) throw new Error('Please sign in first.');
-      const created = await sellService.submitListing(user.email, payload);
+      const created = await sellService.createListing(user.email, payload);
       setSellerListings((prev) => [created, ...prev]);
       return created;
     },
@@ -188,27 +200,21 @@ export function AuthProvider({ children }) {
   const updateSellListing = useCallback(
     async (listingId, updates) => {
       if (!user?.email) throw new Error('Please sign in first.');
-      const next = await sellService.updateListing(user.email, listingId, updates);
+      const updated = await sellService.updateListing(user.email, listingId, updates);
+      setSellerListings((prev) =>
+        prev.map((item) => (item.Listing_ID === listingId ? updated : item))
+      );
+      return updated;
+    },
+    [user?.email]
+  );
+
+  const deleteSellListing = useCallback(
+    async (listingId) => {
+      if (!user?.email) return [];
+      const next = await sellService.deleteListing(user.email, listingId);
       setSellerListings(next);
       return next;
-    },
-    [user?.email]
-  );
-
-  const cancelSellListing = useCallback(
-    async (listingId) => {
-      if (!user?.email) return;
-      const next = await sellService.cancelListing(user.email, listingId);
-      setSellerListings(next);
-    },
-    [user?.email]
-  );
-
-  const respondToSellOffer = useCallback(
-    async (listingId, decision) => {
-      if (!user?.email) return;
-      const next = await sellService.respondToOffer(user.email, listingId, decision);
-      setSellerListings(next);
     },
     [user?.email]
   );
@@ -248,8 +254,8 @@ export function AuthProvider({ children }) {
     await accountService.deleteAccount(user.email);
     setUser(null);
     setAccountBookings([]);
-    setAccountOrders([]);
-    setWishlist([]);
+    setOrders([]);
+    setRentals([]);
   }, [user?.email]);
 
   const cancelBooking = useCallback(
@@ -278,11 +284,64 @@ export function AuthProvider({ children }) {
     [user?.email]
   );
 
-  const renewOrder = useCallback(
+  const cancelOrder = useCallback(
     async (orderId) => {
-      if (!user?.email) return;
-      const next = await accountService.renewOrder(user.email, orderId);
-      setAccountOrders(next);
+      if (!user?.email) return [];
+      const next = await accountService.cancelOrder(user.email, orderId);
+      setOrders(next);
+      return next;
+    },
+    [user?.email]
+  );
+
+  const cancelPendingRent = useCallback(
+    async (rentKey) => {
+      if (!user?.email) return [];
+      const next = await accountService.cancelPendingRent(user.email, rentKey);
+      setRentals(next);
+      return next;
+    },
+    [user?.email]
+  );
+
+  const checkRenewalEligibility = useCallback(
+    (rentKey, weeks = 1) => {
+      if (!user?.email) {
+        return { eligible: false, reason: 'auth', message: 'Please sign in first.' };
+      }
+      return accountService.checkRenewalEligibility(user.email, rentKey, weeks);
+    },
+    [user?.email]
+  );
+
+  const renewRent = useCallback(
+    async (rentKey, { weeks, paymentMethod }) => {
+      if (!user?.email) throw new Error('Please sign in first.');
+      const res = await accountService.renewRent(user.email, rentKey, {
+        weeks,
+        paymentMethod,
+      });
+      setOrders(res.orders);
+      setRentals(res.rentals);
+      setClockTick((t) => t + 1);
+      return res;
+    },
+    [user?.email]
+  );
+
+  const checkoutCartOrder = useCallback(
+    async ({ cartItems, paymentMethod }) => {
+      if (!user?.email) {
+        throw new Error('Please sign in to complete checkout.');
+      }
+      const res = await accountService.checkoutCartOrder(user.email, {
+        cartItems,
+        paymentMethod,
+      });
+      setOrders(res.orders);
+      setRentals(res.rentals);
+      setAccountBookings(res.bookings);
+      return res;
     },
     [user?.email]
   );
@@ -291,25 +350,7 @@ export function AuthProvider({ children }) {
     async (orderId) => {
       if (!user?.email) return;
       const next = await accountService.returnOrder(user.email, orderId);
-      setAccountOrders(next);
-    },
-    [user?.email]
-  );
-
-  const addToWishlist = useCallback(
-    async (book) => {
-      if (!user?.email) return;
-      const next = await accountService.addToWishlist(user.email, book);
-      setWishlist(next);
-    },
-    [user?.email]
-  );
-
-  const removeFromWishlist = useCallback(
-    async (bookId) => {
-      if (!user?.email) return;
-      const next = await accountService.removeFromWishlist(user.email, bookId);
-      setWishlist(next);
+      setOrders(next);
     },
     [user?.email]
   );
@@ -318,27 +359,18 @@ export function AuthProvider({ children }) {
     if (!user?.email) return;
     const data = await accountService.loadSampleDataForUser(user.email);
     setAccountBookings(data.bookings);
-    setAccountOrders(data.orders);
-    setWishlist(data.wishlist);
+    setOrders(data.orders);
+    setRentals(data.rentals);
   }, [user?.email]);
 
-  // Merge newly booked spaces or cart orders from AreaContext so actions across the site reflect immediately
   const bookings = useMemo(() => {
     const knownIds = new Set(accountBookings.map((b) => b.id));
     const cartBookings = area.bookings.filter((b) => !knownIds.has(b.id));
     return [...cartBookings, ...accountBookings];
   }, [area.bookings, accountBookings]);
 
-  const orders = useMemo(() => {
-    const knownIds = new Set(accountOrders.map((o) => o.id));
-    const cartOrders = area.orders
-      .filter((o) => !knownIds.has(o.id))
-      .map(normalizeCartOrder);
-    return [...cartOrders, ...accountOrders];
-  }, [area.orders, accountOrders]);
-
   const sellerSummary = useMemo(
-    () => sellService.computeSellerSummary(sellerListings),
+    () => computeDerivedListingStats(sellerListings),
     [sellerListings]
   );
 
@@ -360,7 +392,10 @@ export function AuthProvider({ children }) {
         dashboardError,
         bookings,
         orders,
-        wishlist,
+        rentals,
+        expiryNotices,
+        todayIso,
+        dismissExpiryNotice,
         sellerListings,
         sellerSummary,
         salesLoading,
@@ -372,18 +407,19 @@ export function AuthProvider({ children }) {
         refreshSales,
         submitSellListing,
         updateSellListing,
-        cancelSellListing,
-        respondToSellOffer,
+        deleteSellListing,
         updateProfile,
         changePassword,
         updatePreferences,
         deleteAccount,
         cancelBooking,
         rescheduleBooking,
-        renewOrder,
+        cancelOrder,
+        cancelPendingRent,
+        checkRenewalEligibility,
+        renewRent,
+        checkoutCartOrder,
         returnOrder,
-        addToWishlist,
-        removeFromWishlist,
         loadSampleActivity,
       }}
     >

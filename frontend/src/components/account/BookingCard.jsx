@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Calendar, Clock, MapPin, RefreshCw, Users, X } from 'lucide-react';
 import { formatHour, READING_SPACES } from '../../data/catalog';
-import ConfirmDialog from './ConfirmDialog';
+import { useArea } from '../../context/AreaContext';
 import StatusBadge from './StatusBadge';
 import styles from './BookingCard.module.css';
 
@@ -25,7 +25,8 @@ function getUpcomingDateOptions() {
 }
 
 /**
- * Reading space reservation item with Cancel and Reschedule flows.
+ * Reading space reservation item with deferred-commit Undo cancellation (deletes Booking)
+ * and Reschedule flow.
  */
 export default function BookingCard({
   booking,
@@ -33,9 +34,11 @@ export default function BookingCard({
   onReschedule,
   compact = false,
 }) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const { scheduleUndoableAction, isPendingRemoval } = useArea();
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const cancelling = isPendingRemoval(`reading-booking:${booking.id}`);
 
   const dateOptions = getUpcomingDateOptions();
   const [nextDateIso, setNextDateIso] = useState(
@@ -51,16 +54,14 @@ export default function BookingCard({
     (_, i) => minHour + i
   );
 
-  const isCancelled = booking.status === 'Cancelled';
-
-  const handleConfirmCancel = async () => {
-    setBusy(true);
-    try {
-      await onCancel(booking.id);
-      setConfirmOpen(false);
-    } finally {
-      setBusy(false);
-    }
+  const handleUndoableCancel = () => {
+    scheduleUndoableAction({
+      key: `reading-booking:${booking.id}`,
+      label: `Booking "${booking.locationName}" cancelled`,
+      commit: async () => {
+        await onCancel?.(booking.id);
+      },
+    });
   };
 
   const handleRescheduleSubmit = async (e) => {
@@ -85,9 +86,10 @@ export default function BookingCard({
   return (
     <>
       <article
-        className={`${styles.card} ${isCancelled ? styles.cardMuted : ''} ${
+        className={`${styles.card} ${cancelling ? styles.cardMuted : ''} ${
           compact ? styles.cardCompact : ''
         }`}
+        style={cancelling ? { opacity: 0.62, borderStyle: 'dashed' } : undefined}
       >
         <div className={styles.main}>
           <div className={styles.titleRow}>
@@ -95,7 +97,7 @@ export default function BookingCard({
               {booking.locationName}
               {booking.spotName ? ` · ${booking.spotName}` : ''}
             </h3>
-            <StatusBadge status={booking.status} />
+            <StatusBadge status={cancelling ? 'cancelling...' : 'Normal_Booking'} />
           </div>
 
           <div className={styles.metaRow}>
@@ -120,50 +122,34 @@ export default function BookingCard({
               </span>
             )}
           </div>
-
-          {booking.notes && !compact && (
-            <p className={styles.notes}>Note: {booking.notes}</p>
-          )}
         </div>
 
         <div className={styles.side}>
           <span className={styles.price}>${Number(booking.total || 0).toFixed(2)}</span>
-          {!isCancelled && (
-            <div className={styles.actions}>
-              {onReschedule && (
-                <button
-                  type="button"
-                  onClick={() => setRescheduleOpen(true)}
-                  className={styles.secondaryBtn}
-                >
-                  <RefreshCw size={13} aria-hidden="true" />
-                  <span>Reschedule</span>
-                </button>
-              )}
-              {onCancel && (
-                <button
-                  type="button"
-                  onClick={() => setConfirmOpen(true)}
-                  className={styles.cancelBtn}
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-          )}
+          <div className={styles.actions}>
+            {onReschedule && !cancelling && (
+              <button
+                type="button"
+                onClick={() => setRescheduleOpen(true)}
+                className={styles.secondaryBtn}
+              >
+                <RefreshCw size={13} aria-hidden="true" />
+                <span>Reschedule</span>
+              </button>
+            )}
+            {onCancel && (
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={handleUndoableCancel}
+                className={styles.cancelBtn}
+              >
+                {cancelling ? 'Cancelling…' : 'Cancel'}
+              </button>
+            )}
+          </div>
         </div>
       </article>
-
-      <ConfirmDialog
-        open={confirmOpen}
-        title="Cancel this reservation?"
-        message={`Release your ${booking.spotName} spot at ${booking.locationName} on ${booking.dateLabel}?`}
-        confirmLabel="Cancel reservation"
-        cancelLabel="Keep booking"
-        busy={busy}
-        onConfirm={handleConfirmCancel}
-        onCancel={() => setConfirmOpen(false)}
-      />
 
       {rescheduleOpen && (
         <div
@@ -201,23 +187,23 @@ export default function BookingCard({
                 value={nextDateIso}
                 onChange={(e) => setNextDateIso(e.target.value)}
               >
-                {dateOptions.map((d) => (
-                  <option key={d.iso} value={d.iso}>
-                    {d.label}
+                {dateOptions.map((opt) => (
+                  <option key={opt.iso} value={opt.iso}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
             </label>
 
             <label className={styles.field}>
-              <span>Start time ({booking.duration || 2} hr session)</span>
+              <span>New start time</span>
               <select
                 value={nextStartHour}
                 onChange={(e) => setNextStartHour(Number(e.target.value))}
               >
-                {hourChoices.map((hr) => (
-                  <option key={hr} value={hr}>
-                    {formatHour(hr)} – {formatHour(hr + (booking.duration || 2))}
+                {hourChoices.map((h) => (
+                  <option key={h} value={h}>
+                    {formatHour(h)} – {formatHour(h + (booking.duration || 2))}
                   </option>
                 ))}
               </select>
@@ -229,10 +215,10 @@ export default function BookingCard({
                 onClick={() => setRescheduleOpen(false)}
                 className={styles.secondaryBtn}
               >
-                Keep current
+                Keep Current
               </button>
               <button type="submit" disabled={busy} className={styles.primaryBtn}>
-                {busy ? 'Saving…' : 'Confirm new time'}
+                {busy ? 'Saving…' : 'Save New Time'}
               </button>
             </div>
           </form>

@@ -1,5 +1,5 @@
 import { BOOKS, BOOK_CATEGORIES, HOBBY_VENUES, READING_SPACES } from '../data/catalog';
-import { HOBBY_CATEGORIES, WORKSHOPS } from '../data/hobbyData';
+import { HOBBY_CATEGORIES, HOBBY_HUBS, HOBBY_LISTED_BOOKINGS } from '../data/hobbyData';
 import { accountService } from './accountService';
 
 const OVERSIGHT_KEY = 'area_sysadmin_oversight_v1';
@@ -257,7 +257,8 @@ export const systemAdminService = {
       bookings,
       orders,
       books: BOOKS,
-      workshops: WORKSHOPS,
+      hobbyHubs: HOBBY_HUBS,
+      hobbyListedBookings: HOBBY_LISTED_BOOKINGS,
       sellListings,
       oversight,
       userGrowth,

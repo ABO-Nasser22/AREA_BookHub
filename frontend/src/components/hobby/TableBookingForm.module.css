@@ -53,6 +53,18 @@
   gap: 10px;
 }
 
+.filterPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.typePillActive {
+  background: var(--area-amber);
+  color: var(--area-text-inverse);
+  border-color: var(--area-amber);
+}
+
 .dateInput {
   height: 38px;
   padding: 0 12px;

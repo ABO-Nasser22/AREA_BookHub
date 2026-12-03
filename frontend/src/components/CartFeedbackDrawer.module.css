@@ -1,0 +1,150 @@
+.wrapper {
+  position: fixed;
+  top: 78px;
+  right: 16px;
+  z-index: 65;
+  width: min(390px, calc(100vw - 32px));
+}
+
+.sheet {
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  border: 1px solid var(--area-amber);
+  box-shadow: var(--area-shadow-card-hover);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: popIn 0.18s ease-out;
+}
+
+@media (max-width: 639px) {
+  .wrapper {
+    top: auto;
+    bottom: 68px;
+    left: 0;
+    right: 0;
+    width: 100%;
+    padding: 0 12px;
+  }
+
+  .sheet {
+    border-radius: 20px;
+  }
+}
+
+.topRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.statusIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--area-status-confirmed-bg);
+  color: var(--area-status-confirmed-text);
+  flex-shrink: 0;
+}
+
+.copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.kicker {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--area-status-confirmed-text);
+}
+
+.title {
+  margin-top: 2px;
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--area-text-primary);
+}
+
+.meta {
+  margin-top: 2px;
+  font-size: 0.8rem;
+  color: var(--area-text-medium);
+}
+
+.closeBtn {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -6px -8px 0 0;
+  border: none;
+  background: transparent;
+  color: var(--area-text-medium);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+}
+
+.closeBtn:hover {
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.primaryBtn,
+.secondaryBtn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  white-space: nowrap;
+}
+
+.primaryBtn {
+  border: none;
+  background: var(--area-gradient-amber);
+  color: var(--area-text-inverse);
+}
+
+.secondaryBtn {
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+}
+
+.primaryBtn:focus-visible,
+.secondaryBtn:focus-visible,
+.closeBtn:focus-visible {
+  outline: none;
+  box-shadow: var(--area-focus-ring);
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

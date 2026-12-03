@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Bell,
   BookOpen,
   CalendarCheck,
   CreditCard,
   Info,
-  Palette,
+  LayoutGrid,
   Plus,
   Sparkles,
+  Tag,
+  X,
 } from 'lucide-react';
 import AccountLayout from '../components/account/AccountLayout';
 import {
@@ -19,7 +22,7 @@ import EmptyState from '../components/account/EmptyState';
 import OrderItem from '../components/account/OrderItem';
 import ProfileForm from '../components/account/ProfileForm';
 import ReaderCard from '../components/account/ReaderCard';
-import WishlistCard from '../components/account/WishlistCard';
+import RentCard from '../components/account/RentCard';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { useHobby } from '../context/HobbyContext';
@@ -33,15 +36,8 @@ import secondaryStyles from './SecondaryPages.module.css';
 import styles from './AccountPages.module.css';
 
 const ORDER_TABS = [
-  { id: 'orders', label: 'Orders' },
-  { id: 'borrowed', label: 'Borrowed' },
-  { id: 'reserved', label: 'Reserved' },
-];
-
-const BOOKING_FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'upcoming', label: 'Upcoming' },
-  { id: 'cancelled', label: 'Cancelled' },
+  { id: 'rentals', label: 'Borrowed & Rentals' },
+  { id: 'orders', label: 'Purchase & Payment Receipts' },
 ];
 
 function sanitizeRedirect(raw) {
@@ -275,24 +271,25 @@ export function AccountOverviewPage() {
     authReady,
     bookings,
     orders,
-    wishlist,
+    rentals,
+    expiryNotices,
+    dismissExpiryNotice,
+    sellerSummary,
     dashboardLoading,
     dashboardError,
     refreshDashboard,
     cancelBooking,
     rescheduleBooking,
-    renewOrder,
-    returnOrder,
-    removeFromWishlist,
+    cancelOrder,
     loadSampleActivity,
   } = useAuth();
-  const { registrations, joinedClubIds, tableBookings } = useHobby();
+  const { tableBookings } = useHobby();
   const { notify } = useArea();
-  const [orderTab, setOrderTab] = useState('orders');
+  const [orderTab, setOrderTab] = useState('rentals');
 
-  const filteredOrders = useMemo(
-    () => orders.filter((item) => item.category === orderTab),
-    [orders, orderTab]
+  const activeNotices = useMemo(
+    () => expiryNotices.filter((n) => !n.dismissed),
+    [expiryNotices]
   );
 
   if (!authReady) {
@@ -308,12 +305,12 @@ export function AccountOverviewPage() {
   }
 
   const hasNoActivity =
-    bookings.length === 0 && orders.length === 0 && wishlist.length === 0;
+    bookings.length === 0 && orders.length === 0 && rentals.length === 0;
 
   return (
     <AccountLayout
       title={`Welcome back, ${user?.name}`}
-      subtitle="Manage your reader's card, quiet reading space reservations, and book orders."
+      subtitle="Manage your reader's card, quiet spaces, hobby tables, rentals, and orders."
       headerAction={
         <>
           {hasNoActivity && (
@@ -343,7 +340,80 @@ export function AccountOverviewPage() {
         />
       )}
 
-      {/* Row 1: Reader's Card + Saved Books */}
+      {/* Rental Expiry & 2-Day Due Notice Banner */}
+      {activeNotices.length > 0 && (
+        <section
+          className={styles.sectionCard}
+          aria-label="Rental expiry & due-soon notices"
+          role="region"
+          style={{
+            borderColor: activeNotices.some((n) => n.kind === 'expired')
+              ? 'var(--area-status-danger-border)'
+              : 'var(--area-amber)',
+            background: activeNotices.some((n) => n.kind === 'expired')
+              ? 'var(--area-status-danger-bg)'
+              : 'var(--area-status-pending-bg)',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {activeNotices.map((notice) => (
+              <div
+                key={notice.id}
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <p
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontSize: '0.88rem',
+                    fontWeight: 600,
+                    color:
+                      notice.kind === 'expired'
+                        ? 'var(--area-status-danger-text)'
+                        : 'var(--area-status-pending-text)',
+                  }}
+                >
+                  <Bell size={15} aria-hidden="true" />
+                  <span>{notice.message}</span>
+                </p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Link to="/account/orders" className={styles.textLink}>
+                    Manage / Renew
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => dismissExpiryNotice(notice.id)}
+                    aria-label="Dismiss notice"
+                    style={{
+                      minWidth: 34,
+                      minHeight: 34,
+                      borderRadius: 999,
+                      border: '1px solid var(--area-border-dark)',
+                      background: 'var(--area-bg-white)',
+                      color: 'var(--area-text-primary)',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Row 1: Reader's Card + ERD Quick Summaries */}
       <div className={styles.topGrid}>
         <div className={styles.cardCol}>
           {dashboardLoading ? (
@@ -353,17 +423,31 @@ export function AccountOverviewPage() {
           )}
         </div>
         <div className={styles.wishlistCol}>
-          {dashboardLoading ? (
-            <AccountSkeleton rows={2} />
-          ) : (
-            <WishlistCard
-              items={wishlist}
-              onRemove={async (id) => {
-                await removeFromWishlist(id);
-                notify('Removed from saved books');
-              }}
-            />
-          )}
+          <div className={styles.hobbySummaryGrid}>
+            <Link to="/account/tables" className={styles.hobbyStatCard}>
+              <span className={styles.hobbyStatLabel}>
+                <LayoutGrid size={14} aria-hidden="true" /> Hobby Tables
+              </span>
+              <strong className={styles.hobbyStatValue}>
+                {tableBookings.length} Hobby_Booking(s)
+              </strong>
+              <span className={styles.hobbyStatHint}>
+                {tableBookings[0]?.Listing_Type || 'Reserve rooms & equipment'}
+              </span>
+            </Link>
+
+            <Link to="/account/sales" className={styles.hobbyStatCard}>
+              <span className={styles.hobbyStatLabel}>
+                <Tag size={14} aria-hidden="true" /> My Listed Books
+              </span>
+              <strong className={styles.hobbyStatValue}>
+                {sellerSummary?.activeListings || 0} active
+              </strong>
+              <span className={styles.hobbyStatHint}>
+                {sellerSummary?.totalCopiesListed || 0} total copies offered
+              </span>
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -376,7 +460,7 @@ export function AccountOverviewPage() {
               <span>Reading Space Bookings</span>
             </h2>
             <p className={styles.sectionSub}>
-              Upcoming and recent quiet table reservations.
+              Active quiet table reservations (Normal_Booking).
             </p>
           </div>
           <div className={styles.sectionActions}>
@@ -408,7 +492,6 @@ export function AccountOverviewPage() {
                 compact
                 onCancel={async (id) => {
                   await cancelBooking(id);
-                  notify('Booking cancelled');
                 }}
                 onReschedule={async (id, updates) => {
                   await rescheduleBooking(id, updates);
@@ -420,71 +503,16 @@ export function AccountOverviewPage() {
         )}
       </section>
 
-      {/* Row 3: Hobby Hub Registrations */}
-      <section className={styles.sectionCard} aria-label="Hobby Hub registrations">
-        <div className={styles.sectionHeader}>
-          <div>
-            <h2 className={styles.sectionTitle}>
-              <Palette size={19} aria-hidden="true" />
-              <span>Hobby Hub Registrations</span>
-            </h2>
-            <p className={styles.sectionSub}>
-              Workshops, neighborhood clubs, and studio table bookings.
-            </p>
-          </div>
-          <div className={styles.sectionActions}>
-            <Link to="/account/workshops" className={styles.textLink}>
-              My Workshops ({registrations.filter((r) => r.status !== 'Cancelled').length})
-            </Link>
-            <Link to="/hobby-hub" className={styles.secondaryCta}>
-              Visit Hobby Hub
-            </Link>
-          </div>
-        </div>
-
-        <div className={styles.hobbySummaryGrid}>
-          <Link to="/account/workshops" className={styles.hobbyStatCard}>
-            <span className={styles.hobbyStatLabel}>Workshops</span>
-            <strong className={styles.hobbyStatValue}>
-              {registrations.filter((r) => r.status === 'Confirmed').length} upcoming
-            </strong>
-            <span className={styles.hobbyStatHint}>
-              {registrations[0]?.title || 'Explore hands-on studio classes'}
-            </span>
-          </Link>
-
-          <Link to="/account/clubs" className={styles.hobbyStatCard}>
-            <span className={styles.hobbyStatLabel}>Neighborhood Clubs</span>
-            <strong className={styles.hobbyStatValue}>
-              {joinedClubIds.length} joined
-            </strong>
-            <span className={styles.hobbyStatHint}>
-              Weekly stitch, sketch &amp; writing circles
-            </span>
-          </Link>
-
-          <Link to="/account/tables" className={styles.hobbyStatCard}>
-            <span className={styles.hobbyStatLabel}>Hobby Tables</span>
-            <strong className={styles.hobbyStatValue}>
-              {tableBookings.filter((t) => t.status !== 'Cancelled').length} reserved
-            </strong>
-            <span className={styles.hobbyStatHint}>
-              {tableBookings[0]?.tableTypeName || 'Craft tables & studio nooks'}
-            </span>
-          </Link>
-        </div>
-      </section>
-
-      {/* Row 4: Book Orders & Lendings with tabs */}
-      <section className={styles.sectionCard} aria-label="Book orders and lendings">
+      {/* Row 3: Book Rentals & Orders */}
+      <section className={styles.sectionCard} aria-label="Book orders and rentals">
         <div className={styles.sectionHeader}>
           <div>
             <h2 className={styles.sectionTitle}>
               <BookOpen size={19} aria-hidden="true" />
-              <span>Book Orders &amp; Lendings</span>
+              <span>Orders &amp; Lendings</span>
             </h2>
             <p className={styles.sectionSub}>
-              Track book purchases, active library lendings, and pickup holds.
+              Active rentals with renewal options, digital reader links, and purchase receipts.
             </p>
           </div>
           <Link to="/account/orders" className={styles.textLink}>
@@ -494,7 +522,7 @@ export function AccountOverviewPage() {
 
         <div className={styles.tabBar} role="tablist" aria-label="Order categories">
           {ORDER_TABS.map((tab) => {
-            const count = orders.filter((o) => o.category === tab.id).length;
+            const count = tab.id === 'rentals' ? rentals.length : orders.length;
             const active = orderTab === tab.id;
             return (
               <button
@@ -514,29 +542,38 @@ export function AccountOverviewPage() {
 
         {dashboardLoading ? (
           <AccountSkeleton rows={2} />
-        ) : filteredOrders.length === 0 ? (
+        ) : orderTab === 'rentals' ? (
+          rentals.length === 0 ? (
+            <EmptyState
+              icon={BookOpen}
+              title="No active or past rentals"
+              description="Borrow physical or digital editions across AREA branches."
+              actionLabel="Explore Books"
+              actionTo="/books?tab=borrow"
+            />
+          ) : (
+            <div className={styles.listStack}>
+              {rentals.slice(0, 4).map((rent) => (
+                <RentCard key={rent.Rent_Key} rent={rent} compact />
+              ))}
+            </div>
+          )
+        ) : orders.length === 0 ? (
           <EmptyState
             icon={BookOpen}
-            title={`No ${orderTab} items yet`}
-            description="Browse our curated collection of fiction, science, craft journals, and lendings."
+            title="No purchase orders yet"
+            description="Orders and paid Transactions will appear here after checkout."
             actionLabel="Explore Books"
             actionTo="/books"
           />
         ) : (
           <div className={styles.listStack}>
-            {filteredOrders.map((item) => (
+            {orders.slice(0, 4).map((item) => (
               <OrderItem
-                key={item.id}
+                key={item.Order_ID || item.id}
                 item={item}
                 compact
-                onRenew={async (id) => {
-                  await renewOrder(id);
-                  notify('Lending renewed for 14 days');
-                }}
-                onReturn={async (id) => {
-                  await returnOrder(id);
-                  notify('Return logged on your reader card');
-                }}
+                onCancelOrder={(id) => cancelOrder(id)}
               />
             ))}
           </div>
@@ -618,22 +655,11 @@ export function AccountBookingsPage() {
     rescheduleBooking,
   } = useAuth();
   const { notify } = useArea();
-  const [filter, setFilter] = useState('all');
-
-  const filtered = useMemo(() => {
-    if (filter === 'upcoming') {
-      return bookings.filter((b) => b.status !== 'Cancelled');
-    }
-    if (filter === 'cancelled') {
-      return bookings.filter((b) => b.status === 'Cancelled');
-    }
-    return bookings;
-  }, [bookings, filter]);
 
   return (
     <AccountLayout
       title="Reading Space Bookings"
-      subtitle="Review upcoming quiet tables, reschedule hours, or release a reservation."
+      subtitle="Review quiet tables, reschedule hours, or cancel with undo protection."
       headerAction={
         <Link to="/reading-spaces" className={styles.primaryCta}>
           <Plus size={15} aria-hidden="true" />
@@ -649,47 +675,24 @@ export function AccountBookingsPage() {
       )}
 
       <section className={styles.sectionCard}>
-        <div className={styles.tabBar} role="tablist" aria-label="Booking filter">
-          {BOOKING_FILTERS.map((f) => {
-            const active = filter === f.id;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setFilter(f.id)}
-                className={`${styles.tabBtn} ${active ? styles.tabBtnActive : ''}`}
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
-
         {dashboardLoading ? (
           <AccountSkeleton rows={3} />
-        ) : filtered.length === 0 ? (
+        ) : bookings.length === 0 ? (
           <EmptyState
             icon={CalendarCheck}
-            title={
-              filter === 'cancelled'
-                ? 'No cancelled reservations'
-                : 'No reading space reservations yet'
-            }
-            description="Find a quiet desk, sunlit window nook, or group table across four neighborhood hubs."
+            title="No reading space reservations yet"
+            description="Find a quiet desk, sunlit window nook, or group table across neighborhood hubs."
             actionLabel="Book a space"
             actionTo="/reading-spaces"
           />
         ) : (
           <div className={styles.listStack}>
-            {filtered.map((booking) => (
+            {bookings.map((booking) => (
               <BookingCard
                 key={booking.id}
                 booking={booking}
                 onCancel={async (id) => {
                   await cancelBooking(id);
-                  notify('Booking cancelled');
                 }}
                 onReschedule={async (id, updates) => {
                   await rescheduleBooking(id, updates);
@@ -705,29 +708,29 @@ export function AccountBookingsPage() {
 }
 
 /**
- * /account/orders — Dedicated Book Orders & Lendings page.
+ * /account/orders — Dedicated Book Orders, Rentals & Transactions ledger.
  */
 export function AccountOrdersPage() {
   const {
     orders,
+    rentals,
+    expiryNotices,
+    dismissExpiryNotice,
     dashboardLoading,
     dashboardError,
     refreshDashboard,
-    renewOrder,
-    returnOrder,
+    cancelOrder,
   } = useAuth();
-  const { notify } = useArea();
-  const [activeTab, setActiveTab] = useState('orders');
-
-  const items = useMemo(
-    () => orders.filter((o) => o.category === activeTab),
-    [orders, activeTab]
+  const [activeTab, setActiveTab] = useState('rentals');
+  const activeNotices = useMemo(
+    () => expiryNotices.filter((n) => !n.dismissed),
+    [expiryNotices]
   );
 
   return (
     <AccountLayout
       title="Book Orders & Lendings"
-      subtitle="Manage your purchased editions, active lendings, renewals, and pickup holds."
+      subtitle="Manage active Rent periods, renew before due date, open soft copies, and inspect Transaction receipts."
       headerAction={
         <Link to="/books" className={styles.primaryCta}>
           <BookOpen size={15} aria-hidden="true" />
@@ -742,10 +745,76 @@ export function AccountOrdersPage() {
         />
       )}
 
+      {activeNotices.length > 0 && (
+        <section
+          className={styles.sectionCard}
+          aria-label="Rental due date notices"
+          style={{
+            borderColor: activeNotices.some((n) => n.kind === 'expired')
+              ? 'var(--area-status-danger-border)'
+              : 'var(--area-amber)',
+            background: activeNotices.some((n) => n.kind === 'expired')
+              ? 'var(--area-status-danger-bg)'
+              : 'var(--area-status-pending-bg)',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {activeNotices.map((notice) => (
+              <div
+                key={notice.id}
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <p
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontSize: '0.88rem',
+                    fontWeight: 600,
+                    color:
+                      notice.kind === 'expired'
+                        ? 'var(--area-status-danger-text)'
+                        : 'var(--area-status-pending-text)',
+                  }}
+                >
+                  <Bell size={15} aria-hidden="true" />
+                  <span>{notice.message}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => dismissExpiryNotice(notice.id)}
+                  aria-label="Dismiss notice"
+                  style={{
+                    minWidth: 34,
+                    minHeight: 34,
+                    borderRadius: 999,
+                    border: '1px solid var(--area-border-dark)',
+                    background: 'var(--area-bg-white)',
+                    color: 'var(--area-text-primary)',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className={styles.sectionCard}>
-        <div className={styles.tabBar} role="tablist" aria-label="Order & lending tabs">
+        <div className={styles.tabBar} role="tablist" aria-label="Order & rental tabs">
           {ORDER_TABS.map((tab) => {
-            const count = orders.filter((o) => o.category === tab.id).length;
+            const count = tab.id === 'rentals' ? rentals.length : orders.length;
             const active = activeTab === tab.id;
             return (
               <button
@@ -765,28 +834,37 @@ export function AccountOrdersPage() {
 
         {dashboardLoading ? (
           <AccountSkeleton rows={3} />
-        ) : items.length === 0 ? (
+        ) : activeTab === 'rentals' ? (
+          rentals.length === 0 ? (
+            <EmptyState
+              icon={BookOpen}
+              title="No rentals recorded yet"
+              description="Visit Borrow & Reserve to rent physical or soft-copy editions."
+              actionLabel="Browse Borrowable Books"
+              actionTo="/books?tab=borrow"
+            />
+          ) : (
+            <div className={styles.listStack}>
+              {rentals.map((rent) => (
+                <RentCard key={rent.Rent_Key} rent={rent} />
+              ))}
+            </div>
+          )
+        ) : orders.length === 0 ? (
           <EmptyState
             icon={BookOpen}
-            title={`No ${activeTab} books yet`}
-            description="Visit the AREA catalog to buy editions, borrow physical volumes, or place a pickup hold."
+            title="No purchase orders or receipts yet"
+            description="Complete a book purchase or rental renewal to see its Order and Transaction receipt here."
             actionLabel="Explore Books"
             actionTo="/books"
           />
         ) : (
           <div className={styles.listStack}>
-            {items.map((item) => (
+            {orders.map((item) => (
               <OrderItem
-                key={item.id}
+                key={item.Order_ID || item.id}
                 item={item}
-                onRenew={async (id) => {
-                  await renewOrder(id);
-                  notify('Lending renewed for 14 days');
-                }}
-                onReturn={async (id) => {
-                  await returnOrder(id);
-                  notify('Return logged on your reader card');
-                }}
+                onCancelOrder={(id) => cancelOrder(id)}
               />
             ))}
           </div>

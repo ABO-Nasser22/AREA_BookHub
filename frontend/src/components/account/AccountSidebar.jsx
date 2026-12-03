@@ -5,10 +5,8 @@ import {
   LayoutDashboard,
   LayoutGrid,
   LogOut,
-  Palette,
   Settings,
   Tag,
-  Users,
 } from 'lucide-react';
 import { Link, useRouter } from '../../context/RouterContext';
 import styles from './AccountSidebar.module.css';
@@ -17,8 +15,6 @@ export const ACCOUNT_NAV_ITEMS = [
   { to: '/account', label: 'Overview', icon: LayoutDashboard, exact: true },
   { to: '/account/card', label: "Reader's Card", icon: CreditCard },
   { to: '/account/bookings', label: 'Bookings', icon: CalendarCheck },
-  { to: '/account/workshops', label: 'My Workshops', icon: Palette },
-  { to: '/account/clubs', label: 'My Clubs', icon: Users },
   { to: '/account/tables', label: 'My Table Bookings', icon: LayoutGrid },
   { to: '/account/orders', label: 'Orders & Lendings', icon: BookOpen },
   { to: '/account/sales', label: 'My Listings', icon: Tag },
@@ -33,11 +29,9 @@ export default function AccountSidebar({
   user,
   initials,
   activeBookingCount = 0,
-  workshopCount = 0,
-  clubCount = 0,
   tableCount = 0,
   overdueCount = 0,
-  offerReadyCount = 0,
+  listingCount = 0,
   onSignOut,
 }) {
   const { pathname } = useRouter();
@@ -77,17 +71,13 @@ export default function AccountSidebar({
           const count =
             item.to === '/account/bookings'
               ? activeBookingCount
-              : item.to === '/account/workshops'
-                ? workshopCount
-                : item.to === '/account/clubs'
-                  ? clubCount
-                  : item.to === '/account/tables'
-                    ? tableCount
-                    : item.to === '/account/orders' && overdueCount > 0
-                      ? overdueCount
-                      : item.to === '/account/sales' && offerReadyCount > 0
-                        ? offerReadyCount
-                        : 0;
+              : item.to === '/account/tables'
+                ? tableCount
+                : item.to === '/account/orders' && overdueCount > 0
+                  ? overdueCount
+                  : item.to === '/account/sales' && listingCount > 0
+                    ? listingCount
+                    : 0;
 
           return (
             <Link

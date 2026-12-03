@@ -265,3 +265,37 @@
   margin-top: 2px;
   flex-shrink: 0;
 }
+
+.blockedNotice {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--area-status-danger-border);
+  background: var(--area-status-danger-bg);
+  color: var(--area-status-danger-text);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.renewForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fieldLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--area-text-primary);
+}
+
+.fieldLabel select {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+}

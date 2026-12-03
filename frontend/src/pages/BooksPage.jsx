@@ -1,9 +1,25 @@
-import { useEffect, useState } from 'react';
-import { Bookmark, BookMarked, BookOpen, Search, ShoppingBag, Tag, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  BookMarked,
+  BookOpen,
+  Building2,
+  MapPin,
+  Phone,
+  Search,
+  ShoppingBag,
+  Tag,
+  X,
+} from 'lucide-react';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { Link, useRouter } from '../context/RouterContext';
-import { BOOK_CATEGORIES, BOOKS } from '../data/catalog';
+import { BOOK_CATEGORIES } from '../data/catalog';
+import {
+  getCatalogBooks,
+  getSourcesForBook,
+  resolveProtectedSoftCopy,
+} from '../services/bookCatalogService';
+import { getTodayIso, offsetIso } from '../utils/clock';
 import styles from './BooksPage.module.css';
 
 const MODE_TABS = [
@@ -12,43 +28,29 @@ const MODE_TABS = [
   { id: 'borrow', label: 'Borrow & Reserve', icon: BookMarked },
 ];
 
-function formatDateInput(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function formatReadableDate(date) {
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
-
 export default function BooksPage() {
   const { searchParams, navigate } = useRouter();
-  const { addToCart, notify, savedBookIds, toggleSavedBook } = useArea();
-  const { isAuthenticated, wishlist, addToWishlist, removeFromWishlist } = useAuth();
+  const { addToCart } = useArea();
+  const { user, orders, rentals, todayIso } = useAuth();
 
   const tabParam = searchParams.get('tab');
+  const queryParam = searchParams.get('search') || '';
   const initialTab =
     tabParam === 'buy' || tabParam === 'borrow' || tabParam === 'read'
       ? tabParam
       : 'read';
 
   const [mode, setMode] = useState(initialTab);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(queryParam);
   const [category, setCategory] = useState('All');
-  const [readerBook, setReaderBook] = useState(null);
-  const [readerFontSize, setReaderFontSize] = useState('md');
-  const [borrowBook, setBorrowBook] = useState(null);
-  const [borrowFormat, setBorrowFormat] = useState('Physical');
+
+  // "Where to get it" physical sources modal state
+  const [sourcesBook, setSourcesBook] = useState(null);
+  const [sourcesSort, setSourcesSort] = useState('price');
+
+  // Borrow & Reserve duration modal targeting a specific Listing_ID
+  const [borrowTarget, setBorrowTarget] = useState(null);
   const [borrowWeeks, setBorrowWeeks] = useState(2);
-  const [borrowStartDate, setBorrowStartDate] = useState(() =>
-    formatDateInput(new Date())
-  );
 
   useEffect(() => {
     if (tabParam === 'read' || tabParam === 'buy' || tabParam === 'borrow') {
@@ -56,112 +58,115 @@ export default function BooksPage() {
     }
   }, [tabParam]);
 
+  useEffect(() => {
+    if (queryParam) setQuery(queryParam);
+  }, [queryParam]);
+
   const handleModeChange = (nextMode) => {
     setMode(nextMode);
     navigate(`/books?tab=${nextMode}`, { replace: true, scrollToTop: false });
   };
 
-  const filteredBooks = BOOKS.filter((book) => {
-    if (!book.modes.includes(mode)) return false;
-    if (category !== 'All' && book.category !== category) return false;
-    if (query.trim()) {
-      const q = query.trim().toLowerCase();
-      return (
-        book.title.toLowerCase().includes(q) ||
-        book.author.toLowerCase().includes(q) ||
-        book.category.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  const catalogBooks = useMemo(() => getCatalogBooks(), []);
 
-  const openBorrowModal = (book) => {
-    setBorrowBook(book);
-    setBorrowFormat(book.formats?.[0] ?? 'Physical');
-    setBorrowWeeks(2);
-    setBorrowStartDate(formatDateInput(new Date()));
+  const filteredBooks = useMemo(() => {
+    return catalogBooks.filter((book) => {
+      const sources = getSourcesForBook(book.Book_ID, { sortBy: 'price' });
+      const hasBuy = sources.some((s) => s.availableForBuy);
+      const hasRent = sources.some((s) => s.Rent_Capability);
+
+      if (mode === 'read' && book.Digital_or_Physical === 'Physical') return false;
+      if (mode === 'buy' && sources.length === 0 && !hasBuy) return false;
+      if (mode === 'borrow' && !hasRent) return false;
+
+      if (category !== 'All' && book.Category_Name !== category) return false;
+      if (query.trim()) {
+        const q = query.trim().toLowerCase();
+        return (
+          book.Title.toLowerCase().includes(q) ||
+          book.Author.toLowerCase().includes(q) ||
+          book.Category_Name.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [catalogBooks, mode, category, query]);
+
+  const activeSourcesList = useMemo(() => {
+    if (!sourcesBook) return [];
+    return getSourcesForBook(sourcesBook.Book_ID, { sortBy: sourcesSort });
+  }, [sourcesBook, sourcesSort]);
+
+  const handleBuySource = (source, book) => {
+    addToCart({
+      id: `buy-${source.Listing_ID}`,
+      kind: 'book-buy',
+      Listing_ID: source.Listing_ID,
+      Book_ID: book.Book_ID,
+      title: book.Title,
+      author: book.Author,
+      Digital_or_Physical: source.Digital_or_Physical || book.Digital_or_Physical,
+      Provider_Type: source.Provider_Type,
+      Provider_Name: source.Provider_Name,
+      Library_Location: source.Library_Location,
+      unitPrice: source.Price,
+      quantity: 1,
+      coverTone: book.coverTone,
+      coverAccent: book.coverAccent,
+    });
   };
 
-  const handleBuyBook = (book) => {
-    addToCart({
-      id: `buy-${book.id}-${book.condition ?? 'New'}`,
-      kind: 'book-buy',
-      bookId: book.id,
-      title: book.title,
-      author: book.author,
-      condition: book.condition ?? 'New',
-      unitPrice: book.buyPrice ?? 0,
-      quantity: 1,
-    });
-    notify(`"${book.title}" added to cart`);
+  const openBorrowModal = (source, book) => {
+    setBorrowTarget({ source, book });
+    setBorrowWeeks(2);
   };
 
   const handleConfirmBorrow = () => {
-    if (!borrowBook || borrowBook.weeklyBorrowPrice === undefined) return;
-    const parsed = new Date(`${borrowStartDate}T00:00:00`);
-    const start = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-    const end = new Date(start);
-    end.setDate(end.getDate() + borrowWeeks * 7);
-
+    if (!borrowTarget) return;
+    const { source, book } = borrowTarget;
+    const startIso = getTodayIso();
+    const endIso = offsetIso(borrowWeeks * 7, startIso);
     addToCart({
-      id: `borrow-${borrowBook.id}-${Date.now()}`,
+      id: `rent-${source.Listing_ID}-${Date.now()}`,
       kind: 'book-borrow',
-      bookId: borrowBook.id,
-      title: borrowBook.title,
-      author: borrowBook.author,
-      format: borrowFormat,
-      startDate: formatReadableDate(start),
-      endDate: formatReadableDate(end),
+      Listing_ID: source.Listing_ID,
+      Book_ID: book.Book_ID,
+      title: book.Title,
+      author: book.Author,
+      Digital_or_Physical: source.Digital_or_Physical || book.Digital_or_Physical,
+      Provider_Name: source.Provider_Name,
+      format: book.Digital_or_Physical === 'Digital' ? 'Soft Copy Rental' : 'Physical / Shared',
+      weeklyPrice: source.Rent_Price_Per_Week,
       weeks: borrowWeeks,
-      weeklyPrice: borrowBook.weeklyBorrowPrice,
+      startDate: startIso,
+      endDate: endIso,
+      coverTone: book.coverTone,
+      coverAccent: book.coverAccent,
     });
-    notify(`"${borrowBook.title}" reserved for ${borrowWeeks} week${borrowWeeks > 1 ? 's' : ''}`);
-    setBorrowBook(null);
+    setBorrowTarget(null);
+    setSourcesBook(null);
   };
-
-  const isBookSaved = (bookId) => {
-    if (isAuthenticated) {
-      return wishlist.some((item) => item.id === bookId);
-    }
-    return savedBookIds.includes(bookId);
-  };
-
-  const handleToggleSave = async (book) => {
-    if (isAuthenticated) {
-      const alreadySaved = wishlist.some((item) => item.id === book.id);
-      if (alreadySaved) {
-        await removeFromWishlist(book.id);
-        notify(`Removed "${book.title}" from saved books`);
-      } else {
-        await addToWishlist(book);
-        notify(`Saved "${book.title}" to your reading list`);
-      }
-      return;
-    }
-    const alreadySaved = savedBookIds.includes(book.id);
-    toggleSavedBook(book.id);
-    notify(
-      alreadySaved
-        ? `Removed "${book.title}" from saved books`
-        : `Saved "${book.title}" to your reading list`
-    );
-  };
-
-  const todayStr = formatDateInput(new Date());
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Books</h1>
-        <p className={styles.subtitle}>
-          Read digital copies right away, purchase new or second-hand editions,
-          or reserve titles for a set lending period.
-        </p>
-      </div>
+      <header className={styles.header}>
+        <div>
+          <p className={styles.eyebrow}>AREA · Catalog</p>
+          <h1 className={styles.title}>Browse the Bookshelf</h1>
+          <p className={styles.subtitle}>
+            Inspect physical library sources &amp; private sellers under &ldquo;Where to get it&rdquo;,
+            or unlock digital soft copies cleanly behind your account.
+          </p>
+        </div>
 
-      {/* Mode Tabs + Search */}
-      <div className={styles.controlsRow}>
-        <div className={styles.modeTabs} role="tablist" aria-label="Book actions">
+        <Link to="/sell/new" className={styles.headerSellBtn}>
+          <Tag size={15} aria-hidden="true" />
+          <span>List a Book (Private seller)</span>
+        </Link>
+      </header>
+
+      <div className={styles.controlsBar}>
+        <div className={styles.modeTabs} role="tablist" aria-label="Book modes">
           {MODE_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = mode === tab.id;
@@ -194,7 +199,6 @@ export default function BooksPage() {
         </div>
       </div>
 
-      {/* Category Filters */}
       <div className={styles.categoryRow} role="group" aria-label="Book categories">
         {BOOK_CATEGORIES.map((cat) => (
           <button
@@ -210,7 +214,6 @@ export default function BooksPage() {
         ))}
       </div>
 
-      {/* Book Grid */}
       {filteredBooks.length === 0 ? (
         <div className={styles.emptyState}>
           <p className={styles.emptyTitle}>No books match your filter</p>
@@ -233,267 +236,297 @@ export default function BooksPage() {
       ) : (
         <div className={styles.grid}>
           {filteredBooks.map((book) => {
-            const availableOnline = book.modes.includes('read');
-            const saved = isBookSaved(book.id);
+            const sources = getSourcesForBook(book.Book_ID, { sortBy: 'price' });
+            const firstAvailable = sources.find((s) => s.availableForBuy) || sources[0];
+            const firstRentable = sources.find((s) => s.availableForRent);
+            const isDigitalOnly = book.Digital_or_Physical === 'Digital';
+
+            // Check if signed-in client already has unlocked soft copy access
+            const digitalCheck =
+              book.Digital_or_Physical !== 'Physical' && firstAvailable
+                ? resolveProtectedSoftCopy({
+                    listingId: firstAvailable.Listing_ID,
+                    clientEmail: user?.email,
+                    orders,
+                    rentals,
+                    todayIso,
+                  })
+                : { allowed: false };
+
             return (
-            <article key={book.id} className={styles.card}>
-              <div>
-                {/* Editorial Book Cover */}
-                <div
-                  className={styles.cover}
-                  style={{
-                    backgroundColor: book.coverTone,
-                    color: book.coverAccent,
-                  }}
-                >
-                  <div className={styles.coverSpine} aria-hidden="true" />
-                  {availableOnline && (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleSave(book)}
-                      aria-pressed={saved}
-                      aria-label={saved ? `Remove ${book.title} from saved books` : `Save ${book.title} for online reading`}
-                      title={saved ? 'Saved to reading list' : 'Save book'}
-                      className={`${styles.saveCoverBtn} ${saved ? styles.saveCoverBtnActive : ''}`}
-                    >
-                      <Bookmark size={15} fill={saved ? 'currentColor' : 'none'} />
-                    </button>
-                  )}
-                  <div className={styles.coverContent}>
-                    <span className={styles.coverTag}>{book.category}</span>
-                    <p className={styles.coverTitle}>{book.title}</p>
-                    <p className={styles.coverAuthor}>{book.author}</p>
-                  </div>
-                </div>
-
-                <div className={styles.badges}>
-                  <span className={styles.catBadge}>{book.category}</span>
-                  {mode === 'buy' && book.condition && (
-                    <span className={styles.conditionBadge}>{book.condition}</span>
-                  )}
-                  <Link
-                    to={`/sell/new?title=${encodeURIComponent(book.title)}&author=${encodeURIComponent(book.author)}&category=${encodeURIComponent(book.category)}`}
-                    className={styles.sellShortcut}
+              <article key={book.Book_ID} className={styles.card}>
+                <div>
+                  <div
+                    className={styles.cover}
+                    style={{
+                      backgroundColor: book.coverTone,
+                      color: book.coverAccent,
+                    }}
                   >
-                    <Tag size={11} aria-hidden="true" />
-                    <span>Sell this book</span>
-                  </Link>
+                    <div className={styles.coverSpine} aria-hidden="true" />
+                    <span className={styles.coverTitle}>{book.Title}</span>
+                    <span className={styles.coverAuthor}>{book.Author}</span>
+                  </div>
+
+                  <div className={styles.metaLine}>
+                    <span className={styles.categoryTag}>{book.Category_Name}</span>
+                    <span className={styles.formatPill}>
+                      {book.Digital_or_Physical}
+                    </span>
+                  </div>
+
+                  <h2 className={styles.bookTitle}>{book.Title}</h2>
+                  <p className={styles.bookAuthor}>{book.Author}</p>
+                  <p className={styles.bookSummary}>{book.Description}</p>
                 </div>
 
-                <h2 className={styles.bookTitle}>{book.title}</h2>
-                <p className={styles.bookAuthor}>{book.author}</p>
-                <p className={styles.bookSummary}>{book.summary}</p>
-              </div>
+                <div className={styles.cardFooter}>
+                  <div>
+                    <span className={styles.price}>
+                      {firstAvailable
+                        ? `From $${Number(firstAvailable.Price).toFixed(2)}`
+                        : 'No stock'}
+                    </span>
+                    {!isDigitalOnly && (
+                      <p className={styles.sourceCount}>
+                        {sources.length} provider source{sources.length === 1 ? '' : 's'}
+                      </p>
+                    )}
+                  </div>
 
-              <div className={styles.cardFooter}>
-                {mode === 'read' && (
-                  <>
-                    <span className={styles.statusAvailable}>Available online</span>
-                    <div className={styles.footerActions}>
+                  <div className={styles.footerActions}>
+                    {firstAvailable?.availableForBuy && (
                       <button
                         type="button"
-                        onClick={() => handleToggleSave(book)}
-                        aria-pressed={saved}
-                        aria-label={saved ? `Unsave ${book.title}` : `Save ${book.title}`}
-                        className={`${styles.saveIconBtn} ${saved ? styles.saveIconBtnActive : ''}`}
+                        onClick={() => handleBuySource(firstAvailable, book)}
+                        aria-label={`Add ${book.Title} to cart`}
+                        title="Add to cart"
+                        className={styles.iconAddBtn}
                       >
-                        <Bookmark size={15} fill={saved ? 'currentColor' : 'none'} />
-                        <span>{saved ? 'Saved' : 'Save'}</span>
+                        <ShoppingBag size={16} aria-hidden="true" />
                       </button>
+                    )}
+
+                    {isDigitalOnly ? (
+                      digitalCheck.allowed ? (
+                        <Link
+                          to={`/read/${encodeURIComponent(firstAvailable.Listing_ID)}`}
+                          className={styles.actionBtn}
+                        >
+                          <BookOpen size={14} aria-hidden="true" />
+                          <span>Open Soft Copy</span>
+                        </Link>
+                      ) : mode === 'borrow' && firstRentable ? (
+                        <button
+                          type="button"
+                          onClick={() => openBorrowModal(firstRentable, book)}
+                          className={styles.actionBtn}
+                        >
+                          <BookMarked size={14} aria-hidden="true" />
+                          <span>Rent Soft Copy (${firstRentable.Rent_Price_Per_Week}/wk)</span>
+                        </button>
+                      ) : firstAvailable ? (
+                        <button
+                          type="button"
+                          onClick={() => handleBuySource(firstAvailable, book)}
+                          className={styles.actionBtn}
+                        >
+                          <ShoppingBag size={14} aria-hidden="true" />
+                          <span>Add Soft Copy to Cart</span>
+                        </button>
+                      ) : null
+                    ) : (
                       <button
                         type="button"
-                        onClick={() => setReaderBook(book)}
+                        onClick={() => {
+                          setSourcesBook(book);
+                          setSourcesSort('price');
+                        }}
                         className={styles.actionBtn}
                       >
-                        <BookOpen size={14} />
-                        <span>Read Now</span>
+                        <MapPin size={14} aria-hidden="true" />
+                        <span>Where to get it</span>
                       </button>
-                    </div>
-                  </>
-                )}
-
-                {mode === 'buy' && book.buyPrice !== undefined && (
-                  <>
-                    <span className={styles.price}>
-                      ${book.buyPrice.toFixed(2)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleBuyBook(book)}
-                      className={styles.actionBtn}
-                    >
-                      <ShoppingBag size={14} />
-                      <span>Add to Cart</span>
-                    </button>
-                  </>
-                )}
-
-                {mode === 'borrow' && book.weeklyBorrowPrice !== undefined && (
-                  <>
-                    <span className={styles.price}>
-                      ${book.weeklyBorrowPrice}/week
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => openBorrowModal(book)}
-                      className={styles.actionBtn}
-                    >
-                      <BookMarked size={14} />
-                      <span>Borrow &amp; Reserve</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            </article>
+                    )}
+                  </div>
+                </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      {/* Digital Reader Modal */}
-      {readerBook && (
+      {/* Physical / Dual Book "Where to get it" Sources Modal */}
+      {sourcesBook && (
         <div
-          className={styles.modalBackdrop}
+          className={styles.modalOverlay}
           role="dialog"
           aria-modal="true"
-          aria-label={`Reading ${readerBook.title}`}
+          aria-labelledby="sources-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSourcesBook(null);
+          }}
         >
-          <div className={styles.readerModal}>
+          <div className={`${styles.modalCard} ${styles.sourcesModal}`}>
             <div className={styles.modalHeader}>
               <div>
-                <p className={styles.modalEyebrow}>Digital Reader</p>
-                <h2 className={styles.modalTitle}>{readerBook.title}</h2>
-                <p className={styles.modalAuthor}>{readerBook.author}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReaderBook(null)}
-                aria-label="Close reader"
-                className={styles.modalCloseBtn}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className={styles.readerToolbar}>
-              <span className={styles.readerLabel}>Reading size</span>
-              <div className={styles.fontControls}>
-                {['sm', 'md', 'lg'].map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    onClick={() => setReaderFontSize(size)}
-                    className={`${styles.fontBtn} ${
-                      readerFontSize === size ? styles.fontBtnActive : ''
-                    }`}
-                  >
-                    {size.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div
-              className={`${styles.readerBody} ${
-                readerFontSize === 'sm'
-                  ? styles.readerTextSm
-                  : readerFontSize === 'lg'
-                    ? styles.readerTextLg
-                    : styles.readerTextMd
-              }`}
-            >
-              {readerBook.excerpt}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Borrow & Reserve Modal */}
-      {borrowBook && borrowBook.weeklyBorrowPrice !== undefined && (
-        <div
-          className={styles.modalBackdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Borrow ${borrowBook.title}`}
-        >
-          <div className={styles.borrowModal}>
-            <div className={styles.modalHeader}>
-              <div>
-                <h2 className={styles.modalTitle}>{borrowBook.title}</h2>
-                <p className={styles.modalAuthor}>
-                  ${borrowBook.weeklyBorrowPrice}/week · Choose lending dates
+                <p className={styles.modalKicker}>Where to get it · Listed_Books by Provider</p>
+                <h2 id="sources-modal-title" className={styles.modalTitle}>
+                  {sourcesBook.Title}
+                </h2>
+                <p className={styles.modalMeta}>
+                  {sourcesBook.Author} · {sourcesBook.Digital_or_Physical}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setBorrowBook(null)}
-                aria-label="Close borrow options"
-                className={styles.modalCloseBtn}
+                onClick={() => setSourcesBook(null)}
+                aria-label="Close sources list"
+                className={styles.closeBtn}
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className={styles.borrowBody}>
-              {borrowBook.formats && borrowBook.formats.length > 0 && (
-                <div>
-                  <p className={styles.fieldLabel}>Format</p>
-                  <div className={styles.optionGrid}>
-                    {borrowBook.formats.map((fmt) => (
-                      <button
-                        key={fmt}
-                        type="button"
-                        onClick={() => setBorrowFormat(fmt)}
-                        className={`${styles.optionBtn} ${
-                          borrowFormat === fmt ? styles.optionBtnActive : ''
-                        }`}
-                      >
-                        {fmt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+            <div className={styles.sourcesControls}>
+              <label className={styles.sortField}>
+                <span>Sort by:</span>
+                <select
+                  value={sourcesSort}
+                  onChange={(e) => setSourcesSort(e.target.value)}
+                >
+                  <option value="price">Lowest Price</option>
+                  <option value="nearest">Nearest Library</option>
+                </select>
+              </label>
+            </div>
 
-              <div>
-                <label htmlFor="borrow-start" className={styles.fieldLabel}>
-                  Start date
-                </label>
-                <input
-                  id="borrow-start"
-                  type="date"
-                  min={todayStr}
-                  value={borrowStartDate}
-                  onChange={(e) => setBorrowStartDate(e.target.value)}
-                  className={styles.dateInput}
-                />
+            {activeSourcesList.length === 0 ? (
+              <div className={styles.emptySources}>
+                <p>No active Listed_Books currently provide this title.</p>
               </div>
-
-              <div>
-                <p className={styles.fieldLabel}>Lending period</p>
-                <div className={styles.weeksGrid}>
-                  {[1, 2, 3, 4].map((w) => (
-                    <button
-                      key={w}
-                      type="button"
-                      onClick={() => setBorrowWeeks(w)}
-                      className={`${styles.optionBtn} ${
-                        borrowWeeks === w ? styles.optionBtnActive : ''
-                      }`}
+            ) : (
+              <div className={styles.sourcesList}>
+                {activeSourcesList.map((src) => {
+                  const disabled = !src.availableForBuy;
+                  return (
+                    <article
+                      key={src.Listing_ID}
+                      className={`${styles.sourceRow} ${disabled ? styles.sourceRowDisabled : ''}`}
                     >
-                      {w}w
-                    </button>
-                  ))}
-                </div>
+                      <div className={styles.sourceInfo}>
+                        <div className={styles.sourceTitleLine}>
+                          <Building2 size={15} aria-hidden="true" />
+                          <strong>{src.Provider_Name}</strong>
+                          <span className={styles.sourceBadge}>{src.Status}</span>
+                        </div>
+                        <p className={styles.sourceDetail}>
+                          <MapPin size={13} aria-hidden="true" /> {src.Library_Location} ·{' '}
+                          <Phone size={13} aria-hidden="true" /> {src.Phone}
+                        </p>
+                        <p className={styles.sourceMetrics}>
+                          <span>Listing: {src.Listing_ID}</span>
+                          <span>Qty: {src.Quantity}</span>
+                          <span>Buy: ${src.Price.toFixed(2)}</span>
+                          <span>
+                            {src.Rent_Capability
+                              ? `Rent: $${src.Rent_Price_Per_Week.toFixed(2)}/wk`
+                              : 'No Rent'}
+                          </span>
+                        </p>
+                        {disabled && (
+                          <p className={styles.disabledReason}>{src.disabledReason}</p>
+                        )}
+                      </div>
+
+                      <div className={styles.sourceActions}>
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => handleBuySource(src, sourcesBook)}
+                          className={styles.sourceBuyBtn}
+                        >
+                          <ShoppingBag size={14} aria-hidden="true" />
+                          <span>Add to cart</span>
+                        </button>
+                        {src.Rent_Capability && (
+                          <button
+                            type="button"
+                            disabled={!src.availableForRent}
+                            onClick={() => openBorrowModal(src, sourcesBook)}
+                            className={styles.sourceRentBtn}
+                          >
+                            <BookMarked size={14} aria-hidden="true" />
+                            <span>Borrow</span>
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Borrow & Reserve Weeks Modal */}
+      {borrowTarget && (
+        <div
+          className={styles.modalOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="borrow-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setBorrowTarget(null);
+          }}
+        >
+          <div className={styles.modalCard}>
+            <div className={styles.modalHeader}>
+              <div>
+                <p className={styles.modalKicker}>
+                  Rent · {borrowTarget.source.Provider_Name} ({borrowTarget.source.Listing_ID})
+                </p>
+                <h2 id="borrow-modal-title" className={styles.modalTitle}>
+                  {borrowTarget.book.Title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBorrowTarget(null)}
+                aria-label="Close borrow dialog"
+                className={styles.closeBtn}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className={styles.borrowFields}>
+              <label className={styles.field}>
+                <span>Rental Duration (Weeks at ${borrowTarget.source.Rent_Price_Per_Week}/wk)</span>
+                <select
+                  value={borrowWeeks}
+                  onChange={(e) => setBorrowWeeks(Number(e.target.value))}
+                >
+                  {[1, 2, 3, 4].map((w) => (
+                    <option key={w} value={w}>
+                      {w} week{w > 1 ? 's' : ''} — $
+                      {(w * borrowTarget.source.Rent_Price_Per_Week).toFixed(2)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <p className={styles.modalMeta}>
+                Start_Date: <strong>{getTodayIso()}</strong> · End_Date:{' '}
+                <strong>{offsetIso(borrowWeeks * 7, getTodayIso())}</strong>
+              </p>
 
               <div className={styles.totalBox}>
-                <span>
-                  Total ({borrowWeeks} week{borrowWeeks > 1 ? 's' : ''})
-                </span>
-                <span className={styles.totalAmount}>
-                  ${(borrowBook.weeklyBorrowPrice * borrowWeeks).toFixed(2)}
-                </span>
+                <span>Rental Total</span>
+                <strong className={styles.totalAmount}>
+                  ${(borrowWeeks * borrowTarget.source.Rent_Price_Per_Week).toFixed(2)}
+                </strong>
               </div>
 
               <button
@@ -501,8 +534,7 @@ export default function BooksPage() {
                 onClick={handleConfirmBorrow}
                 className={styles.confirmBtn}
               >
-                <ShoppingBag size={16} />
-                <span>Add to Cart</span>
+                Add Rental to Cart
               </button>
             </div>
           </div>

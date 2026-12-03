@@ -1,7 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { getDefaultBookedHours } from '../data/catalog';
+import { createUndoManager } from '../utils/undoQueue';
 
-const STORAGE_KEY = 'area_bookhub_state_v1';
+const STORAGE_KEY = 'area_bookhub_state_v2';
 const THEME_KEY = 'area_theme_v1';
 
 function loadTheme() {
@@ -18,7 +26,6 @@ const defaultState = {
   bookings: [],
   orders: [],
   listings: [],
-  savedBookIds: [],
 };
 
 function loadState() {
@@ -31,7 +38,6 @@ function loadState() {
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       listings: Array.isArray(parsed.listings) ? parsed.listings : [],
-      savedBookIds: Array.isArray(parsed.savedBookIds) ? parsed.savedBookIds : [],
     };
   } catch {
     return defaultState;
@@ -44,6 +50,27 @@ export function AreaProvider({ children }) {
   const [state, setState] = useState(loadState);
   const [theme, setTheme] = useState(loadTheme);
   const [toasts, setToasts] = useState([]);
+  const [cartFeedback, setCartFeedback] = useState(null);
+  const [pendingUndos, setPendingUndos] = useState([]);
+
+  const undoManagerRef = useRef(null);
+  if (!undoManagerRef.current) {
+    undoManagerRef.current = createUndoManager({ defaultDelayMs: 8000 });
+  }
+
+  useEffect(() => {
+    const unsub = undoManagerRef.current.subscribe(setPendingUndos);
+    const handleUnload = () => {
+      undoManagerRef.current.flushAll();
+    };
+    window.addEventListener('beforeunload', handleUnload);
+    window.addEventListener('pagehide', handleUnload);
+    return () => {
+      unsub();
+      window.removeEventListener('beforeunload', handleUnload);
+      window.removeEventListener('pagehide', handleUnload);
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -79,25 +106,46 @@ export function AreaProvider({ children }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const addToCart = useCallback(
-    (item) => {
-      setState((prev) => {
-        if (item.kind === 'book-buy' || item.kind === 'hobby-supply') {
-          const existing = prev.cart.find((c) => c.id === item.id);
-          if (existing) {
-            return {
-              ...prev,
-              cart: prev.cart.map((c) =>
-                c.id === item.id ? { ...c, quantity: (c.quantity || 1) + 1 } : c
-              ),
-            };
-          }
+  const dismissCartFeedback = useCallback(() => {
+    setCartFeedback(null);
+  }, []);
+
+  const addToCart = useCallback((item) => {
+    const addedQty = Number(item.quantity || 1);
+    setState((prev) => {
+      let nextCart;
+      if (item.kind === 'book-buy') {
+        const existing = prev.cart.find((c) => c.id === item.id);
+        if (existing) {
+          nextCart = prev.cart.map((c) =>
+            c.id === item.id
+              ? { ...c, quantity: (c.quantity || 1) + addedQty }
+              : c
+          );
+        } else {
+          nextCart = [...prev.cart, { ...item, quantity: addedQty }];
         }
-        return { ...prev, cart: [...prev.cart, item] };
+      } else {
+        nextCart = [...prev.cart, item];
+      }
+
+      const nextCount = nextCart.reduce(
+        (sum, c) => sum + (c.kind === 'book-buy' ? c.quantity || 1 : 1),
+        0
+      );
+
+      setCartFeedback({
+        id: `cf-${Date.now()}`,
+        title: item.title,
+        quantity: addedQty,
+        kind: item.kind,
+        providerName: item.Provider_Name || item.locationName || item.Hub_Name || '',
+        cartCount: nextCount,
       });
-    },
-    []
-  );
+
+      return { ...prev, cart: nextCart };
+    });
+  }, []);
 
   const removeFromCart = useCallback((id) => {
     setState((prev) => ({
@@ -106,11 +154,18 @@ export function AreaProvider({ children }) {
     }));
   }, []);
 
+  const clearCart = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      cart: [],
+    }));
+  }, []);
+
   const confirmReadingBooking = useCallback((booking) => {
     const record = {
       ...booking,
-      id: `bk-${Date.now()}`,
-      status: 'Confirmed',
+      id: `BK-${Date.now()}`,
+      Booking_Subtype: 'Normal_Booking',
       createdAt: new Date().toISOString(),
     };
     setState((prev) => ({
@@ -120,87 +175,11 @@ export function AreaProvider({ children }) {
     return record;
   }, []);
 
-  const checkoutCart = useCallback(() => {
-    let ref = `AREA-${Math.floor(100000 + Math.random() * 900000)}`;
-    setState((prev) => {
-      if (prev.cart.length === 0) return prev;
-      const newOrders = [];
-      const newBookings = [];
-
-      prev.cart.forEach((item) => {
-        if (item.kind === 'reading-space') {
-          newBookings.push({
-            id: `bk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            locationId: item.locationId,
-            locationName: item.locationName,
-            spotName: item.spotName,
-            dateStr: item.dateStr,
-            dateLabel: item.dateLabel,
-            startHour: item.startHour,
-            duration: item.hours,
-            timeRange: item.timeRange,
-            seats: item.seats,
-            total: item.hourlyPrice * item.hours * item.seats,
-            notes: item.notes || '',
-            status: 'Confirmed',
-            createdAt: new Date().toISOString(),
-          });
-        } else if (item.kind === 'hobby-table') {
-          newOrders.push({
-            id: `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            orderRef: ref,
-            kind: 'hobby-table',
-            title: item.title,
-            author: item.studioName,
-            detail: `${item.dateLabel} · ${item.timeRange} · ${item.partySize} makers`,
-            total: item.total,
-            status: 'Confirmed',
-            createdAt: new Date().toISOString(),
-          });
-        } else {
-          const total =
-            item.kind === 'book-buy' || item.kind === 'hobby-supply'
-              ? item.unitPrice * (item.quantity || 1)
-              : item.weeklyPrice * item.weeks;
-          newOrders.push({
-            id: `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            orderRef: ref,
-            kind: item.kind,
-            title: item.title,
-            author: item.author,
-            detail:
-              item.kind === 'book-buy'
-                ? `${item.condition} · Qty ${item.quantity || 1}`
-                : item.kind === 'hobby-supply'
-                  ? `Hobby Supply · Qty ${item.quantity || 1}`
-                  : `${item.format} · ${item.startDate} – ${item.endDate}`,
-            total,
-            status: 'Confirmed',
-            createdAt: new Date().toISOString(),
-          });
-        }
-      });
-
-      return {
-        ...prev,
-        cart: [],
-        orders: [...newOrders, ...prev.orders],
-        bookings: [...newBookings, ...prev.bookings],
-      };
-    });
-    return ref;
-  }, []);
-
   const getBookedHoursForDate = useCallback(
     (locationId, dateStr) => {
       const defaults = getDefaultBookedHours(locationId, dateStr);
       const userBooked = state.bookings
-        .filter(
-          (b) =>
-            b.locationId === locationId &&
-            b.dateStr === dateStr &&
-            b.status !== 'Cancelled'
-        )
+        .filter((b) => b.locationId === locationId && b.dateStr === dateStr)
         .flatMap((b) =>
           Array.from({ length: b.duration }, (_, idx) => b.startHour + idx)
         );
@@ -209,47 +188,40 @@ export function AreaProvider({ children }) {
     [state.bookings]
   );
 
+  /** Cancelling deletes the Reading Space Booking cleanly (no status column in ERD). */
   const cancelBooking = useCallback((id) => {
     setState((prev) => ({
       ...prev,
-      bookings: prev.bookings.map((b) =>
-        b.id === id ? { ...b, status: 'Cancelled' } : b
-      ),
+      bookings: prev.bookings.filter((b) => b.id !== id),
     }));
   }, []);
 
-  const addListing = useCallback((listing) => {
-    const newListing = {
-      ...listing,
-      id: `lst-${Date.now()}`,
-      status: 'Active',
-      createdAt: new Date().toISOString(),
-    };
-    setState((prev) => ({
-      ...prev,
-      listings: [newListing, ...prev.listings],
-    }));
-    return newListing;
+  const scheduleUndoableAction = useCallback(({ key, label, commit, delayMs }) => {
+    return undoManagerRef.current.schedule({ key, label, commit, delayMs });
   }, []);
 
-  const toggleSavedBook = useCallback((bookId) => {
-    setState((prev) => {
-      const exists = prev.savedBookIds.includes(bookId);
-      return {
-        ...prev,
-        savedBookIds: exists
-          ? prev.savedBookIds.filter((id) => id !== bookId)
-          : [bookId, ...prev.savedBookIds],
-      };
-    });
+  const undoPendingAction = useCallback(
+    (key) => {
+      const ok = undoManagerRef.current.undo(key);
+      if (ok) {
+        notify('Action undone — item restored', 'info');
+      }
+      return ok;
+    },
+    [notify]
+  );
+
+  const flushPendingUndoActions = useCallback(() => {
+    return undoManagerRef.current.flushAll();
   }, []);
+
+  const isPendingRemoval = useCallback(
+    (key) => pendingUndos.some((u) => u.key === key),
+    [pendingUndos]
+  );
 
   const cartCount = state.cart.reduce(
-    (sum, item) =>
-      sum +
-      (item.kind === 'book-buy' || item.kind === 'hobby-supply'
-        ? item.quantity || 1
-        : 1),
+    (sum, item) => sum + (item.kind === 'book-buy' ? item.quantity || 1 : 1),
     0
   );
 
@@ -260,21 +232,25 @@ export function AreaProvider({ children }) {
         bookings: state.bookings,
         orders: state.orders,
         listings: state.listings,
-        savedBookIds: state.savedBookIds,
         cartCount,
+        cartFeedback,
+        dismissCartFeedback,
         theme,
         toggleTheme,
         toasts,
         notify,
         dismissToast,
+        pendingUndos,
+        scheduleUndoableAction,
+        undoPendingAction,
+        flushPendingUndoActions,
+        isPendingRemoval,
         addToCart,
         removeFromCart,
+        clearCart,
         confirmReadingBooking,
-        checkoutCart,
         getBookedHoursForDate,
         cancelBooking,
-        addListing,
-        toggleSavedBook,
       }}
     >
       {children}

@@ -1,13 +1,6 @@
-import { useState } from 'react';
-import {
-  AlertCircle,
-  CheckCircle2,
-  CornerDownLeft,
-  Package,
-  RotateCw,
-  Truck,
-  X,
-} from 'lucide-react';
+import { BookOpen, CreditCard, Trash2 } from 'lucide-react';
+import { useArea } from '../../context/AreaContext';
+import { Link } from '../../context/RouterContext';
 import StatusBadge from './StatusBadge';
 import styles from './OrderItem.module.css';
 
@@ -21,182 +14,107 @@ function getInitials(title) {
 }
 
 /**
- * Book Order / Lending / Reservation row with cover thumbnail, dates, overdue highlight,
- * and Renew / Return / Track actions.
+ * Displays an ERD Order (`Purchase` with Order_Items or `Rent_Payment`), its
+ * Transaction receipt, guarded "Open soft copy" link for paid digital items,
+ * and deferred-commit Cancel with Undo for unpaid/unshipped orders.
  */
-export default function OrderItem({
-  item,
-  onRenew,
-  onReturn,
-  compact = false,
-}) {
-  const [trackOpen, setTrackOpen] = useState(false);
-  const [busyAction, setBusyAction] = useState('');
+export default function OrderItem({ item, onCancelOrder, compact = false }) {
+  const { scheduleUndoableAction, isPendingRemoval } = useArea();
+  const orderId = item.Order_ID || item.id;
+  const cancelling = isPendingRemoval(`order:${orderId}`);
 
-  const isOverdue = item.status === 'Overdue';
-  const canRenew =
-    (item.status === 'Borrowed' || item.status === 'Overdue') &&
-    (item.renewalsLeft ?? 0) > 0;
-  const canReturn = item.status === 'Borrowed' || item.status === 'Overdue';
+  const canCancel =
+    item.Kind === 'Purchase' &&
+    (item.Status === 'Pending Payment' || item.Status === 'Processing');
 
-  const handleRenew = async () => {
-    if (!onRenew) return;
-    setBusyAction('renew');
-    try {
-      await onRenew(item.id);
-    } finally {
-      setBusyAction('');
-    }
-  };
+  const digitalItems = (item.Items || []).filter(
+    (oi) => oi.Digital_or_Physical !== 'Physical' && oi.Listing_ID
+  );
 
-  const handleReturn = async () => {
-    if (!onReturn) return;
-    setBusyAction('return');
-    try {
-      await onReturn(item.id);
-    } finally {
-      setBusyAction('');
-    }
-  };
+  const isPaid = Boolean(item.Transaction) && item.Status !== 'Cancelled';
 
   return (
-    <>
-      <article
-        className={`${styles.item} ${isOverdue ? styles.overdue : ''} ${
-          compact ? styles.compact : ''
-        }`}
+    <article
+      className={`${styles.item} ${compact ? styles.compact : ''}`}
+      style={cancelling ? { opacity: 0.62, borderStyle: 'dashed' } : undefined}
+    >
+      <div
+        className={styles.cover}
+        style={{
+          background: item.coverTone || 'var(--area-sage-dark)',
+          color: item.coverAccent || 'var(--area-text-inverse)',
+        }}
+        aria-hidden="true"
       >
-        <div
-          className={styles.cover}
-          style={{
-            background: item.coverTone || 'var(--area-sage-dark)',
-            color: item.coverAccent || 'var(--area-text-inverse)',
-          }}
-          aria-hidden="true"
-        >
-          <span className={styles.coverSpine} />
-          <span className={styles.coverMonogram}>{getInitials(item.title)}</span>
+        <span className={styles.coverSpine} />
+        <span className={styles.coverMonogram}>{getInitials(item.title)}</span>
+      </div>
+
+      <div className={styles.body}>
+        <div className={styles.topLine}>
+          <div>
+            <h3 className={styles.title}>{item.title}</h3>
+            <p className={styles.author}>
+              {item.author} · {item.Kind === 'Rent_Payment' ? 'Rent Transaction Receipt' : `${item.Item_Count || item.Items?.length || 1} Order_Item(s)`}
+            </p>
+          </div>
+          <StatusBadge status={cancelling ? 'cancelling...' : item.Status} />
         </div>
 
-        <div className={styles.body}>
-          <div className={styles.topLine}>
-            <div>
-              <h3 className={styles.title}>{item.title}</h3>
-              <p className={styles.author}>
-                {item.author} · {item.format}
-              </p>
-            </div>
-            <StatusBadge status={item.status} />
-          </div>
-
-          <div className={styles.dateRow}>
-            <span>Ref: {item.orderRef}</span>
-            {item.orderedDate && <span>Ordered: {item.orderedDate}</span>}
-            {item.dueDate && !item.returnedDate && (
-              <span className={isOverdue ? styles.overdueDate : ''}>
-                {isOverdue ? 'Past due: ' : 'Due: '}
-                {item.dueDate}
-              </span>
-            )}
-            {item.returnedDate && <span>Returned: {item.returnedDate}</span>}
-            {item.pickupUntil && <span>Hold until: {item.pickupUntil}</span>}
-          </div>
-
-          {isOverdue && (
-            <p className={styles.overdueBanner} role="note">
-              <AlertCircle size={14} aria-hidden="true" />
-              <span>Overdue item — please renew or return at your earliest convenience.</span>
-            </p>
+        <div className={styles.dateRow}>
+          <span>Order_ID: {orderId}</span>
+          {item.orderedDate && <span>Date: {item.orderedDate}</span>}
+          {item.Transaction ? (
+            <span>
+              <CreditCard size={12} aria-hidden="true" /> {item.Transaction.Payment_Method} ·{' '}
+              {String(item.Transaction.Datetime).slice(0, 10)}
+            </span>
+          ) : (
+            <span>No Transaction recorded (Unpaid)</span>
           )}
         </div>
 
-        <div className={styles.rightCol}>
-          <span className={styles.price}>${Number(item.total || 0).toFixed(2)}</span>
-          <div className={styles.actions}>
-            {canRenew && onRenew && (
-              <button
-                type="button"
-                onClick={handleRenew}
-                disabled={Boolean(busyAction)}
+        {item.Rent_Listing_ID && (
+          <p className={styles.author}>
+            Linked Rent: {item.Rent_Listing_ID} ({item.Rent_Start_Date} → {item.Rent_End_Date})
+          </p>
+        )}
+      </div>
+
+      <div className={styles.rightCol}>
+        <span className={styles.price}>${Number(item.total || 0).toFixed(2)}</span>
+        <div className={styles.actions}>
+          {isPaid &&
+            digitalItems.map((oi) => (
+              <Link
+                key={oi.Item_Item_ID}
+                to={`/read/${encodeURIComponent(oi.Listing_ID)}`}
                 className={styles.secondaryBtn}
               >
-                <RotateCw size={13} aria-hidden="true" />
-                <span>{busyAction === 'renew' ? 'Renewing…' : 'Renew'}</span>
-              </button>
-            )}
-            {canReturn && onReturn && (
-              <button
-                type="button"
-                onClick={handleReturn}
-                disabled={Boolean(busyAction)}
-                className={styles.secondaryBtn}
-              >
-                <CornerDownLeft size={13} aria-hidden="true" />
-                <span>{busyAction === 'return' ? 'Returning…' : 'Return'}</span>
-              </button>
-            )}
+                <BookOpen size={13} aria-hidden="true" />
+                <span>Open soft copy</span>
+              </Link>
+            ))}
+
+          {canCancel && onCancelOrder && (
             <button
               type="button"
-              onClick={() => setTrackOpen(true)}
+              disabled={cancelling}
+              onClick={() =>
+                scheduleUndoableAction({
+                  key: `order:${orderId}`,
+                  label: `Order ${orderId} cancelled`,
+                  commit: () => onCancelOrder(orderId),
+                })
+              }
               className={styles.trackBtn}
             >
-              <Truck size={13} aria-hidden="true" />
-              <span>Track</span>
+              <Trash2 size={13} aria-hidden="true" />
+              <span>{cancelling ? 'Cancelling…' : 'Cancel Order'}</span>
             </button>
-          </div>
+          )}
         </div>
-      </article>
-
-      {trackOpen && (
-        <div
-          className={styles.modalBackdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={`track-title-${item.id}`}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setTrackOpen(false);
-          }}
-        >
-          <div className={styles.modal}>
-            <div className={styles.modalHeader}>
-              <div>
-                <p className={styles.modalKicker}>
-                  <Package size={14} aria-hidden="true" />
-                  <span>Reference {item.orderRef}</span>
-                </p>
-                <h3 id={`track-title-${item.id}`} className={styles.modalTitle}>
-                  {item.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                className={styles.modalClose}
-                aria-label="Close tracking dialog"
-                onClick={() => setTrackOpen(false)}
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className={styles.statusRow}>
-              <span>Current Status</span>
-              <StatusBadge status={item.status} />
-            </div>
-
-            <ol className={styles.timeline}>
-              {(item.trackingSteps && item.trackingSteps.length > 0
-                ? item.trackingSteps
-                : ['Recorded in your AREA reader ledger']
-              ).map((step, index) => (
-                <li key={index} className={styles.timelineStep}>
-                  <CheckCircle2 size={15} className={styles.stepIcon} aria-hidden="true" />
-                  <span>{step}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      )}
-    </>
+      </div>
+    </article>
   );
 }

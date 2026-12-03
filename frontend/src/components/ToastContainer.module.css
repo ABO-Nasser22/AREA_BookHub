@@ -47,6 +47,44 @@
   color: var(--area-text-inverse);
 }
 
+.undoToast {
+  border-color: var(--area-amber);
+}
+
+.undoBtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--area-amber-light);
+  background: var(--area-amber-dark);
+  color: var(--area-text-inverse);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.undoBtn:hover {
+  background: var(--area-amber);
+}
+
+.undoBtn:focus-visible {
+  outline: none;
+  box-shadow: var(--area-focus-ring);
+}
+
+@media (max-width: 639px) {
+  .container {
+    bottom: 72px;
+    left: 12px;
+    right: 12px;
+    max-width: none;
+  }
+}
+
 @keyframes slideUp {
   from {
     opacity: 0;

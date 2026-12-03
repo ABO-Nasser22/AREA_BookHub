@@ -3,11 +3,11 @@ import { Link } from '../../context/RouterContext';
 import styles from './SellHero.module.css';
 
 /**
- * Editorial hero banner for the /sell landing page.
+ * Editorial hero banner for /sell grounded strictly in Listed_Book & Book entities.
  */
 export default function SellHero({ onHowItWorksClick }) {
   return (
-    <section className={styles.hero} aria-label="Sell or donate books">
+    <section className={styles.hero} aria-label="List your books">
       <div className={styles.orbLeft} aria-hidden="true" />
       <div className={styles.orbRight} aria-hidden="true" />
 
@@ -20,15 +20,14 @@ export default function SellHero({ onHowItWorksClick }) {
         <h1 className={styles.title}>Give your books a second story</h1>
 
         <p className={styles.subtitle}>
-          Turn well-loved editions on your shelf into neighborhood reads—with fair
-          quotes, free branch drop-off or courier pickup, and an extra 15% bonus
-          when you choose AREA store credit.
+          List books you own directly in the AREA catalog as a Private seller.
+          Set your sale price, available quantity, and optional weekly lending rate.
         </p>
 
         <div className={styles.actions}>
           <Link to="/sell/new" className={styles.primaryBtn}>
             <BookPlus size={17} aria-hidden="true" />
-            <span>Sell a Book</span>
+            <span>List a Book</span>
           </Link>
           <a
             href="#how-it-works"
@@ -40,23 +39,23 @@ export default function SellHero({ onHowItWorksClick }) {
             }}
             className={styles.secondaryBtn}
           >
-            <span>How it works</span>
+            <span>How listing works</span>
             <ArrowDown size={15} aria-hidden="true" />
           </a>
         </div>
 
         <dl className={styles.stats}>
           <div>
-            <dt>Store Credit Bonus</dt>
-            <dd>+15%</dd>
+            <dt>Provider Type</dt>
+            <dd>Client / Private</dd>
           </div>
           <div>
-            <dt>Review Turnaround</dt>
-            <dd>24–48 hrs</dd>
+            <dt>Formats</dt>
+            <dd>Physical &amp; Digital</dd>
           </div>
           <div>
-            <dt>Neighborhood Branches</dt>
-            <dd>4 Hubs</dd>
+            <dt>Lending Option</dt>
+            <dd>Weekly Rent</dd>
           </div>
         </dl>
       </div>

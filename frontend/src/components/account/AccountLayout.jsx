@@ -14,17 +14,22 @@ export default function AccountLayout({
   headerAction,
   children,
 }) {
-  const { user, initials, bookings, orders, sellerSummary, signOut } = useAuth();
-  const { registrations, joinedClubIds, tableBookings } = useHobby();
+  const {
+    user,
+    initials,
+    bookings,
+    expiryNotices,
+    sellerSummary,
+    signOut,
+  } = useAuth();
+  const { tableBookings } = useHobby();
   const { notify } = useArea();
   const { navigate } = useRouter();
 
-  const activeBookingCount = bookings.filter((b) => b.status !== 'Cancelled').length;
-  const workshopCount = registrations.filter((r) => r.status === 'Confirmed').length;
-  const clubCount = joinedClubIds.length;
-  const tableCount = tableBookings.filter((t) => t.status !== 'Cancelled').length;
-  const overdueCount = orders.filter((o) => o.status === 'Overdue').length;
-  const offerReadyCount = sellerSummary?.offerReadyCount || 0;
+  const activeBookingCount = bookings.length;
+  const tableCount = tableBookings.length;
+  const overdueCount = expiryNotices.filter((n) => !n.dismissed).length;
+  const listingCount = sellerSummary?.activeListings || 0;
 
   const handleSignOut = async () => {
     await signOut();
@@ -48,11 +53,9 @@ export default function AccountLayout({
           user={user}
           initials={initials}
           activeBookingCount={activeBookingCount}
-          workshopCount={workshopCount}
-          clubCount={clubCount}
           tableCount={tableCount}
           overdueCount={overdueCount}
-          offerReadyCount={offerReadyCount}
+          listingCount={listingCount}
           onSignOut={handleSignOut}
         />
         <div className={styles.content}>{children}</div>

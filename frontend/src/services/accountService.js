@@ -1,11 +1,21 @@
-import { BOOKS } from '../data/catalog';
+import { BOOKS } from '../data/catalog.js';
 import {
   ADMIN_ENV_EMAILS,
   isAdminRole,
   normalizeRole,
   ROLES,
-} from '../config/roles';
-import { hashPassword, verifyPasswordHash } from '../utils/crypto';
+} from '../config/roles.js';
+import {
+  formatDateShort,
+  getNowIsoTimestamp,
+  getTodayIso,
+  offsetIso,
+} from '../utils/clock.js';
+import { hashPassword, verifyPasswordHash } from '../utils/crypto.js';
+
+export function makeRentCompositeKey(clientEmail, listingId, startDate) {
+  return `${String(clientEmail || '').trim().toLowerCase()}::${String(listingId || '')}::${String(startDate || '').slice(0, 10)}`;
+}
 
 const ACCOUNTS_KEY = 'area_accounts_db_v1';
 const SESSION_KEY = 'area_auth_session_v1';
@@ -197,185 +207,244 @@ function createDemoAccountData() {
         notes: 'Awaiting mezzanine desk confirmation.',
         createdAt: new Date(Date.now() - 86400000).toISOString(),
       },
-      {
-        id: 'bk-demo-103',
-        locationId: 'loc-heritage',
-        locationName: 'Old Town Heritage Archive',
-        spotName: 'Group Table',
-        dateStr: lastWeek.iso,
-        dateLabel: lastWeek.label,
-        startHour: 11,
-        duration: 2,
-        timeRange: '11:00 AM – 1:00 PM',
-        seats: 3,
-        total: 54,
-        status: 'Cancelled',
-        notes: '',
-        createdAt: new Date(Date.now() - 86400000 * 10).toISOString(),
-      },
     ],
     orders: [
       {
-        id: 'ord-demo-201',
-        orderRef: 'AREA-482190',
-        category: 'orders',
-        title: b2.title,
-        author: b2.author,
-        coverTone: b2.coverTone,
-        coverAccent: b2.coverAccent,
-        format: 'Print Issue · New',
-        orderedDate: orderedRecent.label,
+        id: 'ORD-201',
+        Order_ID: 'ORD-201',
+        orderRef: 'ORD-201',
+        Kind: 'Purchase',
+        Item_Count: 1,
+        Status: 'Paid',
+        orderedDate: formatDateShort(offsetIso(-6)),
         total: 12,
-        status: 'In Transit',
-        renewalsLeft: 0,
-        trackingSteps: [
-          'Order placed at AREA Oakwood Desk',
-          'Wrapped in kraft paper & ribbon',
-          'Out for neighborhood courier delivery',
+        Transaction: {
+          Payment_Method: 'Card •• 4242',
+          Datetime: new Date(Date.now() - 86400000 * 6).toISOString(),
+          Total_Quantity: 1,
+          Total_Price: 12,
+        },
+        Items: [
+          {
+            Item_Item_ID: 'OI-201-1',
+            Listing_ID: 'LIB-DIG-3',
+            Book_ID: 'book-craft-q14',
+            Title: getBookMeta('book-craft-q14').title,
+            Author: getBookMeta('book-craft-q14').author,
+            Digital_or_Physical: 'Digital',
+            Quantity: 1,
+            Unit_Price: 12,
+          },
         ],
+        title: getBookMeta('book-craft-q14').title,
+        author: getBookMeta('book-craft-q14').author,
+        coverTone: getBookMeta('book-craft-q14').coverTone,
+        coverAccent: getBookMeta('book-craft-q14').coverAccent,
       },
       {
-        id: 'ord-demo-202',
-        orderRef: 'AREA-471044',
-        category: 'orders',
-        title: b1.title,
-        author: b1.author,
-        coverTone: b1.coverTone,
-        coverAccent: b1.coverAccent,
-        format: 'Hardcover · New',
-        orderedDate: orderedPast.label,
+        id: 'ORD-202',
+        Order_ID: 'ORD-202',
+        orderRef: 'ORD-202',
+        Kind: 'Purchase',
+        Item_Count: 1,
+        Status: 'Delivered',
+        orderedDate: formatDateShort(offsetIso(-14)),
         total: 24,
-        status: 'Delivered',
-        renewalsLeft: 0,
-        trackingSteps: [
-          'Order confirmed',
-          'Dispatched from Oakwood Bindery',
-          'Delivered to front porch',
+        Transaction: {
+          Payment_Method: 'Card •• 4242',
+          Datetime: new Date(Date.now() - 86400000 * 14).toISOString(),
+          Total_Quantity: 1,
+          Total_Price: 24,
+        },
+        Items: [
+          {
+            Item_Item_ID: 'OI-202-1',
+            Listing_ID: 'LIB-OAK-1',
+            Book_ID: 'book-watercolor',
+            Title: getBookMeta('book-watercolor').title,
+            Author: getBookMeta('book-watercolor').author,
+            Digital_or_Physical: 'Both',
+            Quantity: 1,
+            Unit_Price: 24,
+          },
         ],
+        title: getBookMeta('book-watercolor').title,
+        author: getBookMeta('book-watercolor').author,
+        coverTone: getBookMeta('book-watercolor').coverTone,
+        coverAccent: getBookMeta('book-watercolor').coverAccent,
       },
       {
-        id: 'ord-demo-301',
-        orderRef: 'LND-90312',
-        category: 'borrowed',
-        title: b4.title,
-        author: b4.author,
-        coverTone: b4.coverTone,
-        coverAccent: b4.coverAccent,
-        format: 'Physical Lending · 2 weeks',
-        orderedDate: orderedPast.label,
-        dueDate: overdueDate.label,
-        total: 14,
-        status: 'Overdue',
-        renewalsLeft: 1,
-        trackingSteps: [
-          'Checked out at Central Oakwood Library',
-          'Due date passed — please renew or return to desk',
+        id: 'ORD-203',
+        Order_ID: 'ORD-203',
+        orderRef: 'ORD-203',
+        Kind: 'Purchase',
+        Item_Count: 1,
+        Status: 'Pending Payment',
+        orderedDate: formatDateShort(offsetIso(0)),
+        total: 32,
+        Transaction: null,
+        Items: [
+          {
+            Item_Item_ID: 'OI-203-1',
+            Listing_ID: 'LIB-OAK-6',
+            Book_ID: 'book-botanical',
+            Title: getBookMeta('book-botanical').title,
+            Author: getBookMeta('book-botanical').author,
+            Digital_or_Physical: 'Physical',
+            Quantity: 1,
+            Unit_Price: 32,
+          },
         ],
+        title: getBookMeta('book-botanical').title,
+        author: getBookMeta('book-botanical').author,
+        coverTone: getBookMeta('book-botanical').coverTone,
+        coverAccent: getBookMeta('book-botanical').coverAccent,
       },
       {
-        id: 'ord-demo-302',
-        orderRef: 'LND-90488',
-        category: 'borrowed',
-        title: b3.title,
-        author: b3.author,
-        coverTone: b3.coverTone,
-        coverAccent: b3.coverAccent,
-        format: 'Physical Lending · 2 weeks',
-        orderedDate: orderedRecent.label,
-        dueDate: dueSoon.label,
-        total: 10,
-        status: 'Borrowed',
-        renewalsLeft: 2,
-        trackingSteps: [
-          'Checked out at Riverside Mezzanine',
-          `Due back by ${dueSoon.label}`,
-        ],
-      },
-      {
-        id: 'ord-demo-303',
-        orderRef: 'LND-89201',
-        category: 'borrowed',
-        title: b5.title,
-        author: b5.author,
-        coverTone: b5.coverTone,
-        coverAccent: b5.coverAccent,
-        format: 'Physical Lending · 1 week',
-        orderedDate: formatOffsetDate(-22).label,
-        dueDate: formatOffsetDate(-15).label,
-        returnedDate: returnedDate.label,
-        total: 3,
-        status: 'Returned',
-        renewalsLeft: 0,
-        trackingSteps: [
-          'Checked out at Cedar Lane Study',
-          `Returned cleanly on ${returnedDate.label}`,
-        ],
-      },
-      {
-        id: 'ord-demo-401',
-        orderRef: 'RSV-11820',
-        category: 'reserved',
-        title: b6.title,
-        author: b6.author,
-        coverTone: b6.coverTone,
-        coverAccent: b6.coverAccent,
-        format: 'Physical Hold · Oakwood Desk',
-        orderedDate: orderedRecent.label,
-        pickupUntil: holdExpiry.label,
-        total: 6,
-        status: 'Ready for Pickup',
-        renewalsLeft: 0,
-        trackingSteps: [
-          'Hold placed in neighborhood catalog',
-          `Ready at Central Oakwood pickup shelf until ${holdExpiry.label}`,
-        ],
-      },
-      {
-        id: 'ord-demo-402',
-        orderRef: 'RSV-11904',
-        category: 'reserved',
-        title: b7.title,
-        author: b7.author,
-        coverTone: b7.coverTone,
-        coverAccent: b7.coverAccent,
-        format: 'Physical Hold · Queue #2',
-        orderedDate: formatOffsetDate(-1).label,
-        total: 3,
-        status: 'Pending',
-        renewalsLeft: 0,
-        trackingSteps: [
-          'Hold request confirmed',
-          'Waiting for current reader return (position #2)',
-        ],
+        id: 'ORD-RNT-101',
+        Order_ID: 'ORD-RNT-101',
+        orderRef: 'ORD-RNT-101',
+        Kind: 'Rent_Payment',
+        Item_Count: 1,
+        Status: 'Paid',
+        orderedDate: formatDateShort(offsetIso(-5)),
+        total: 4,
+        Transaction: {
+          Payment_Method: 'Card •• 4242',
+          Datetime: new Date(Date.now() - 86400000 * 5).toISOString(),
+          Total_Quantity: 1,
+          Total_Price: 4,
+        },
+        Items: [],
+        Rent_Listing_ID: 'LIB-DIG-1',
+        Rent_Start_Date: offsetIso(-5),
+        Rent_End_Date: offsetIso(2),
+        title: getBookMeta('book-watercolor').title,
+        author: getBookMeta('book-watercolor').author,
+        coverTone: getBookMeta('book-watercolor').coverTone,
+        coverAccent: getBookMeta('book-watercolor').coverAccent,
       },
     ],
-    wishlist: [
+    rentals: [
       {
-        id: b1.id,
-        title: b1.title,
-        author: b1.author,
-        category: b1.category,
-        coverTone: b1.coverTone,
-        coverAccent: b1.coverAccent,
-        buyPrice: b1.buyPrice,
+        Rent_Key: makeRentCompositeKey('clara@area.library', 'LIB-DIG-1', offsetIso(-5)),
+        Client_Email: 'clara@area.library',
+        Listing_ID: 'LIB-DIG-1',
+        Book_ID: 'book-watercolor',
+        Title: getBookMeta('book-watercolor').title,
+        Author: getBookMeta('book-watercolor').author,
+        Digital_or_Physical: 'Both',
+        Provider_Name: 'Central Oakwood Library',
+        Start_Date: offsetIso(-5),
+        End_Date: offsetIso(2),
+        Weekly_Price: 4,
+        Total_Price: 4,
+        Rent_Capability: true,
+        Order_ID: 'ORD-RNT-101',
+        Transaction: {
+          Payment_Method: 'Card •• 4242',
+          Datetime: new Date(Date.now() - 86400000 * 5).toISOString(),
+          Total_Quantity: 1,
+          Total_Price: 4,
+        },
+        coverTone: getBookMeta('book-watercolor').coverTone,
+        coverAccent: getBookMeta('book-watercolor').coverAccent,
       },
       {
-        id: b6.id,
-        title: b6.title,
-        author: b6.author,
-        category: b6.category,
-        coverTone: b6.coverTone,
-        coverAccent: b6.coverAccent,
-        buyPrice: b6.buyPrice,
+        Rent_Key: makeRentCompositeKey('clara@area.library', 'LIB-RIV-2', offsetIso(-4)),
+        Client_Email: 'clara@area.library',
+        Listing_ID: 'LIB-RIV-2',
+        Book_ID: 'book-cosmos',
+        Title: getBookMeta('book-cosmos').title,
+        Author: getBookMeta('book-cosmos').author,
+        Digital_or_Physical: 'Both',
+        Provider_Name: 'Riverside Mezzanine Library',
+        Start_Date: offsetIso(-4),
+        End_Date: offsetIso(10),
+        Weekly_Price: 4,
+        Total_Price: 8,
+        Rent_Capability: true,
+        Order_ID: 'ORD-RNT-102',
+        Transaction: {
+          Payment_Method: 'Card •• 4242',
+          Datetime: new Date(Date.now() - 86400000 * 4).toISOString(),
+          Total_Quantity: 1,
+          Total_Price: 8,
+        },
+        coverTone: getBookMeta('book-cosmos').coverTone,
+        coverAccent: getBookMeta('book-cosmos').coverAccent,
       },
       {
-        id: b8.id,
-        title: b8.title,
-        author: b8.author,
-        category: b8.category,
-        coverTone: b8.coverTone,
-        coverAccent: b8.coverAccent,
-        buyPrice: b8.buyPrice,
+        Rent_Key: makeRentCompositeKey('clara@area.library', 'LIB-OAK-4', offsetIso(-17)),
+        Client_Email: 'clara@area.library',
+        Listing_ID: 'LIB-OAK-4',
+        Book_ID: 'book-architecture',
+        Title: getBookMeta('book-architecture').title,
+        Author: getBookMeta('book-architecture').author,
+        Digital_or_Physical: 'Both',
+        Provider_Name: 'Central Oakwood Library',
+        Start_Date: offsetIso(-17),
+        End_Date: offsetIso(-3),
+        Weekly_Price: 7,
+        Total_Price: 14,
+        Rent_Capability: true,
+        Order_ID: 'ORD-RNT-103',
+        Transaction: {
+          Payment_Method: 'Card •• 4242',
+          Datetime: new Date(Date.now() - 86400000 * 17).toISOString(),
+          Total_Quantity: 1,
+          Total_Price: 14,
+        },
+        coverTone: getBookMeta('book-architecture').coverTone,
+        coverAccent: getBookMeta('book-architecture').coverAccent,
+      },
+      {
+        Rent_Key: makeRentCompositeKey('clara@area.library', 'LIB-RIV-8', offsetIso(-2)),
+        Client_Email: 'clara@area.library',
+        Listing_ID: 'LIB-RIV-8',
+        Book_ID: 'book-orchard',
+        Title: getBookMeta('book-orchard').title,
+        Author: getBookMeta('book-orchard').author,
+        Digital_or_Physical: 'Both',
+        Provider_Name: 'Riverside Mezzanine Library',
+        Start_Date: offsetIso(-2),
+        End_Date: offsetIso(5),
+        Weekly_Price: 2,
+        Total_Price: 2,
+        Rent_Capability: true,
+        Order_ID: 'ORD-RNT-104',
+        Transaction: {
+          Payment_Method: 'Card •• 4242',
+          Datetime: new Date(Date.now() - 86400000 * 2).toISOString(),
+          Total_Quantity: 1,
+          Total_Price: 2,
+        },
+        coverTone: getBookMeta('book-orchard').coverTone,
+        coverAccent: getBookMeta('book-orchard').coverAccent,
+      },
+      {
+        Rent_Key: makeRentCompositeKey('clara@area.library', 'LIB-OAK-6', offsetIso(2)),
+        Client_Email: 'clara@area.library',
+        Listing_ID: 'LIB-OAK-6',
+        Book_ID: 'book-botanical',
+        Title: getBookMeta('book-botanical').title,
+        Author: getBookMeta('book-botanical').author,
+        Digital_or_Physical: 'Physical',
+        Provider_Name: 'Central Oakwood Library',
+        Start_Date: offsetIso(2),
+        End_Date: offsetIso(9),
+        Weekly_Price: 6,
+        Total_Price: 6,
+        Rent_Capability: true,
+        Order_ID: 'ORD-RNT-105',
+        Transaction: {
+          Payment_Method: 'Card •• 4242',
+          Datetime: new Date().toISOString(),
+          Total_Quantity: 1,
+          Total_Price: 6,
+        },
+        coverTone: getBookMeta('book-botanical').coverTone,
+        coverAccent: getBookMeta('book-botanical').coverAccent,
       },
     ],
   };
@@ -436,7 +505,7 @@ export function seedSystemAdmin(db) {
       passwordHash: SYSTEM_ADMIN_SEED.hash,
       bookings: [],
       orders: [],
-      wishlist: [],
+      rentals: [],
     };
     mutated = true;
   }
@@ -474,7 +543,7 @@ export function seedSystemAdmin(db) {
       passwordHash: hash,
       bookings: [],
       orders: [],
-      wishlist: [],
+      rentals: [],
     };
     mutated = true;
   }
@@ -512,7 +581,67 @@ export function seedSystemAdmin(db) {
       passwordHash: hash,
       bookings: [],
       orders: [],
-      wishlist: [],
+      rentals: [],
+    };
+    mutated = true;
+  }
+
+  // Seed another neighborhood Client with an upcoming reservation on LIB-RIV-8
+  // so multi-client renewal conflict detection can be verified directly.
+  if (!db['tomasz@area.library']) {
+    const { salt, hash } = hashPassword('reader123');
+    db['tomasz@area.library'] = {
+      account: {
+        id: 'usr-tomasz-01',
+        name: 'Tomasz Kowalski',
+        email: 'tomasz@area.library',
+        phone: '(555) 391-1204',
+        avatarColor: 'brown',
+        avatarUrl: '',
+        userType: ROLES.CLIENT,
+        readerCard: {
+          memberId: 'AREA-2025-1102',
+          joinDate: 'May 2, 2025',
+          status: 'Active',
+          tier: 'Neighborhood Reader',
+          homeBranch: 'Riverside Mezzanine Library',
+          borrowLimit: 6,
+        },
+        preferences: {
+          bookingReminders: true,
+          dueDateAlerts: true,
+          newArrivals: false,
+          hobbyEvents: false,
+        },
+      },
+      passwordSalt: salt,
+      passwordHash: hash,
+      bookings: [],
+      orders: [],
+      rentals: [
+        {
+          Rent_Key: makeRentCompositeKey('tomasz@area.library', 'LIB-RIV-8', offsetIso(5)),
+          Client_Email: 'tomasz@area.library',
+          Listing_ID: 'LIB-RIV-8',
+          Book_ID: 'book-orchard',
+          Title: "The Orchard Keeper's Almanac",
+          Author: 'Maren Solberg',
+          Digital_or_Physical: 'Both',
+          Provider_Name: 'Riverside Mezzanine Library',
+          Start_Date: offsetIso(5),
+          End_Date: offsetIso(12),
+          Weekly_Price: 2,
+          Total_Price: 2,
+          Rent_Capability: true,
+          Order_ID: 'ORD-TOM-801',
+          Transaction: {
+            Payment_Method: 'Card •• 9910',
+            Datetime: new Date().toISOString(),
+            Total_Quantity: 1,
+            Total_Price: 2,
+          },
+        },
+      ],
     };
     mutated = true;
   }
@@ -527,6 +656,16 @@ function loadDatabase() {
     let mutated = !raw;
     if (!db['clara@area.library']) {
       db['clara@area.library'] = createDemoAccountData();
+      mutated = true;
+    } else if (!Array.isArray(db['clara@area.library'].rentals)) {
+      const freshDemo = createDemoAccountData();
+      db['clara@area.library'] = {
+        ...db['clara@area.library'],
+        orders: freshDemo.orders,
+        rentals: freshDemo.rentals,
+        bookings: (db['clara@area.library'].bookings || []).filter((b) => b.status !== 'Cancelled'),
+      };
+      delete db['clara@area.library'].wishlist;
       mutated = true;
     }
     if (seedSystemAdmin(db)) {
@@ -608,7 +747,7 @@ function buildFreshAccountRecord({ name, email, password, userType = 'client' })
     password,
     bookings: [],
     orders: [],
-    wishlist: [],
+    rentals: [],
   };
 }
 
@@ -750,7 +889,7 @@ export const accountService = {
       account: record.account,
       bookings: record.bookings || [],
       orders: record.orders || [],
-      wishlist: record.wishlist || [],
+      rentals: record.rentals || [],
     };
   },
 
@@ -848,16 +987,17 @@ export const accountService = {
     return true;
   },
 
+  /**
+   * Cancelling a Reading Space Booking deletes the row (no Booking status column in ERD).
+   */
   async cancelBooking(email, bookingId) {
-    await delay(180);
+    await delay(140);
     const key = email.trim().toLowerCase();
     const db = loadDatabase();
     const record = db[key];
     if (!record) throw new Error('Session expired.');
 
-    const nextBookings = (record.bookings || []).map((b) =>
-      b.id === bookingId ? { ...b, status: 'Cancelled' } : b
-    );
+    const nextBookings = (record.bookings || []).filter((b) => b.id !== bookingId);
     db[key] = { ...record, bookings: nextBookings };
     saveDatabase(db);
     return nextBookings;
@@ -887,50 +1027,383 @@ export const accountService = {
     return nextBookings;
   },
 
-  async renewOrder(email, orderId) {
-    await delay(200);
+  /**
+   * Cancels an unpaid (Pending Payment) or unshipped (Processing) Order.
+   * Note: Unpaid Orders have Transaction = null.
+   */
+  async cancelOrder(email, orderId) {
+    await delay(160);
     const key = email.trim().toLowerCase();
     const db = loadDatabase();
     const record = db[key];
     if (!record) throw new Error('Session expired.');
 
-    const extendedDue = formatOffsetDate(14).label;
     const nextOrders = (record.orders || []).map((o) => {
-      if (o.id !== orderId) return o;
+      if ((o.Order_ID || o.id) !== orderId) return o;
+      if (o.Status === 'Delivered' || o.Status === 'In Transit') {
+        throw new Error('Dispatched or delivered orders cannot be cancelled.');
+      }
       return {
         ...o,
-        status: 'Borrowed',
-        dueDate: extendedDue,
-        renewalsLeft: Math.max(0, (o.renewalsLeft ?? 1) - 1),
-        trackingSteps: [
-          ...(o.trackingSteps || []),
-          `Renewed for 14 days — new due date ${extendedDue}`,
-        ],
+        Status: 'Cancelled',
       };
     });
     db[key] = { ...record, orders: nextOrders };
     saveDatabase(db);
     return nextOrders;
+  },
+
+  /**
+   * Cancels a pending Rent reservation whose Start_Date is still in the future.
+   */
+  async cancelPendingRent(email, rentKey) {
+    await delay(150);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Session expired.');
+
+    const todayIso = getTodayIso();
+    const target = (record.rentals || []).find((r) => r.Rent_Key === rentKey);
+    if (!target) throw new Error('Rental record not found.');
+    if (todayIso >= String(target.Start_Date).slice(0, 10)) {
+      throw new Error('Active rentals that have already started cannot be cancelled.');
+    }
+
+    const nextRentals = (record.rentals || []).filter((r) => r.Rent_Key !== rentKey);
+    db[key] = { ...record, rentals: nextRentals };
+    saveDatabase(db);
+    return nextRentals;
+  },
+
+  /**
+   * Synchronous/async renewal pre-check enforcing:
+   * - Rent_Capability must be true
+   * - Today <= Rent.End_Date (not already expired)
+   * - No conflicting Rent by another Client overlapping [prev.End_Date, newEndDate)
+   */
+  checkRenewalEligibility(email, rentKey, weeks = 1) {
+    const key = (email || '').trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    const rent = (record?.rentals || []).find((r) => r.Rent_Key === rentKey);
+    if (!rent) {
+      return { eligible: false, reason: 'not-found', message: 'Rental not found.' };
+    }
+    if (!rent.Rent_Capability) {
+      return {
+        eligible: false,
+        reason: 'not-rentable',
+        message: 'Renewals are unavailable because Rent_Capability is false for this listing.',
+      };
+    }
+
+    const todayIso = getTodayIso();
+    if (todayIso > String(rent.End_Date).slice(0, 10)) {
+      return {
+        eligible: false,
+        reason: 'expired',
+        message: `This rental expired on ${rent.End_Date}. Start a fresh borrow from the catalog instead.`,
+      };
+    }
+
+    const newStartDate = String(rent.End_Date).slice(0, 10);
+    const newEndDate = offsetIso(Number(weeks || 1) * 7, newStartDate);
+
+    // Check every client's rentals for a reservation overlapping [newStartDate, newEndDate)
+    for (const [otherEmail, otherRec] of Object.entries(db)) {
+      if (otherEmail === key) continue;
+      const conflict = (otherRec?.rentals || []).find(
+        (other) =>
+          other.Listing_ID === rent.Listing_ID &&
+          String(other.Start_Date).slice(0, 10) < newEndDate &&
+          String(other.End_Date).slice(0, 10) > newStartDate
+      );
+      if (conflict) {
+        return {
+          eligible: false,
+          reason: 'reserved-conflict',
+          conflictClient: otherRec?.account?.name || 'another reader',
+          conflictStartDate: conflict.Start_Date,
+          message: `Cannot renew: another client reserved ${rent.Listing_ID} starting ${conflict.Start_Date}.`,
+        };
+      }
+    }
+
+    const weeklyPrice = Number(rent.Weekly_Price || 4);
+    const totalPrice = Number((weeklyPrice * Number(weeks || 1)).toFixed(2));
+    return {
+      eligible: true,
+      rent,
+      newStartDate,
+      newEndDate,
+      weeklyPrice,
+      totalPrice,
+    };
+  },
+
+  /**
+   * Renews an active rental by inserting:
+   * 1) NEW Rent row (Start_Date = previous End_Date, composite key (Client, Listed_Book, Start_Date))
+   * 2) NEW Order (Item_Count = 1, Kind = 'Rent_Payment')
+   * 3) NEW Transaction (Payment_Method, Datetime, Total_Quantity = 1, Total_Price)
+   * Leaves the original Rent row untouched in history.
+   */
+  async renewRent(email, rentKey, { weeks = 1, paymentMethod = 'Card •• 4242' } = {}) {
+    await delay(200);
+    const key = email.trim().toLowerCase();
+    const check = this.checkRenewalEligibility(key, rentKey, weeks);
+    if (!check.eligible) {
+      throw new Error(check.message);
+    }
+
+    const db = loadDatabase();
+    const record = db[key];
+    const prev = check.rent;
+    const nowIso = getNowIsoTimestamp();
+    const newOrderId = `ORD-RNW-${Math.floor(1000 + Math.random() * 9000)}`;
+    const newTransaction = {
+      Payment_Method: paymentMethod,
+      Datetime: nowIso,
+      Total_Quantity: 1,
+      Total_Price: check.totalPrice,
+    };
+
+    const newOrder = {
+      id: newOrderId,
+      Order_ID: newOrderId,
+      orderRef: newOrderId,
+      Kind: 'Rent_Payment',
+      Item_Count: 1,
+      Status: 'Paid',
+      orderedDate: formatDateShort(getTodayIso()),
+      total: check.totalPrice,
+      Transaction: newTransaction,
+      Items: [],
+      Is_Renewal: true,
+      Rent_Listing_ID: prev.Listing_ID,
+      Rent_Start_Date: check.newStartDate,
+      Rent_End_Date: check.newEndDate,
+      title: `${prev.Title} (Renewal)`,
+      author: prev.Author,
+      coverTone: prev.coverTone,
+      coverAccent: prev.coverAccent,
+    };
+
+    const newRentKey = makeRentCompositeKey(key, prev.Listing_ID, check.newStartDate);
+    // Avoid overwriting if an identical Start_Date key exists
+    if ((record.rentals || []).some((r) => r.Rent_Key === newRentKey)) {
+      throw new Error('A renewal starting on that End_Date already exists.');
+    }
+
+    const newRent = {
+      Rent_Key: newRentKey,
+      Client_Email: key,
+      Listing_ID: prev.Listing_ID,
+      Book_ID: prev.Book_ID,
+      Title: prev.Title,
+      Author: prev.Author,
+      Digital_or_Physical: prev.Digital_or_Physical,
+      Provider_Name: prev.Provider_Name,
+      Start_Date: check.newStartDate,
+      End_Date: check.newEndDate,
+      Weekly_Price: check.weeklyPrice,
+      Total_Price: check.totalPrice,
+      Rent_Capability: Boolean(prev.Rent_Capability),
+      Order_ID: newOrderId,
+      Transaction: newTransaction,
+      Is_Renewal: true,
+      Previous_Rent_Start_Date: prev.Start_Date,
+      coverTone: prev.coverTone,
+      coverAccent: prev.coverAccent,
+    };
+
+    const nextOrders = [newOrder, ...(record.orders || [])];
+    const nextRentals = [newRent, ...(record.rentals || [])];
+    db[key] = { ...record, orders: nextOrders, rentals: nextRentals };
+    saveDatabase(db);
+
+    return {
+      newRent,
+      newOrder,
+      orders: nextOrders,
+      rentals: nextRentals,
+    };
+  },
+
+  /**
+   * Commits checkout from client cart:
+   * - Bought items -> 1 Order + Order_Items (bought items only) + 1 Transaction
+   * - Borrow/Rent items -> Rent rows + Order(Item_Count=1) + Transaction
+   * - Reading space items -> Normal_Booking entries
+   */
+  async checkoutCartOrder(email, { cartItems = [], paymentMethod = 'Card •• 4242' } = {}) {
+    await delay(220);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Please sign in before completing checkout.');
+
+    const nowIso = getNowIsoTimestamp();
+    const todayIso = getTodayIso();
+
+    const buyItems = cartItems.filter((item) => item.kind === 'book-buy');
+    const borrowItems = cartItems.filter((item) => item.kind === 'book-borrow');
+    const readingBookings = cartItems.filter((item) => item.kind === 'reading-space');
+
+    const createdOrders = [];
+    const createdRentals = [];
+    const createdBookings = [];
+
+    if (buyItems.length > 0) {
+      const totalQty = buyItems.reduce((sum, i) => sum + Number(i.quantity || 1), 0);
+      const totalPrice = Number(
+        buyItems
+          .reduce((sum, i) => sum + Number(i.unitPrice || 0) * Number(i.quantity || 1), 0)
+          .toFixed(2)
+      );
+      const ordId = `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
+      const tx = {
+        Payment_Method: paymentMethod,
+        Datetime: nowIso,
+        Total_Quantity: totalQty,
+        Total_Price: totalPrice,
+      };
+      createdOrders.push({
+        id: ordId,
+        Order_ID: ordId,
+        orderRef: ordId,
+        Kind: 'Purchase',
+        Item_Count: buyItems.length,
+        Status: 'Paid',
+        orderedDate: formatDateShort(todayIso),
+        total: totalPrice,
+        Transaction: tx,
+        Items: buyItems.map((i, idx) => ({
+          Item_Item_ID: `OI-${ordId}-${idx + 1}`,
+          Listing_ID: i.Listing_ID,
+          Book_ID: i.Book_ID || i.bookId,
+          Title: i.title,
+          Author: i.author,
+          Digital_or_Physical: i.Digital_or_Physical || 'Physical',
+          Quantity: Number(i.quantity || 1),
+          Unit_Price: Number(i.unitPrice || 0),
+        })),
+        title: buyItems[0].title,
+        author: buyItems[0].author,
+        coverTone: buyItems[0].coverTone,
+        coverAccent: buyItems[0].coverAccent,
+      });
+    }
+
+    for (const b of borrowItems) {
+      const weeks = Number(b.weeks || 2);
+      const weekly = Number(b.weeklyPrice || b.unitPrice || 4);
+      const startIso = todayIso;
+      const endIso = offsetIso(weeks * 7, startIso);
+      const totalPrice = Number((weekly * weeks).toFixed(2));
+      const ordId = `ORD-RNT-${Math.floor(1000 + Math.random() * 9000)}`;
+      const tx = {
+        Payment_Method: paymentMethod,
+        Datetime: nowIso,
+        Total_Quantity: 1,
+        Total_Price: totalPrice,
+      };
+      const rent = {
+        Rent_Key: makeRentCompositeKey(key, b.Listing_ID, startIso),
+        Client_Email: key,
+        Listing_ID: b.Listing_ID,
+        Book_ID: b.Book_ID || b.bookId,
+        Title: b.title,
+        Author: b.author,
+        Digital_or_Physical: b.Digital_or_Physical || 'Physical',
+        Provider_Name: b.Provider_Name || 'AREA Library',
+        Start_Date: startIso,
+        End_Date: endIso,
+        Weekly_Price: weekly,
+        Total_Price: totalPrice,
+        Rent_Capability: true,
+        Order_ID: ordId,
+        Transaction: tx,
+        coverTone: b.coverTone,
+        coverAccent: b.coverAccent,
+      };
+      createdRentals.push(rent);
+      createdOrders.push({
+        id: ordId,
+        Order_ID: ordId,
+        orderRef: ordId,
+        Kind: 'Rent_Payment',
+        Item_Count: 1,
+        Status: 'Paid',
+        orderedDate: formatDateShort(todayIso),
+        total: totalPrice,
+        Transaction: tx,
+        Items: [],
+        Rent_Listing_ID: b.Listing_ID,
+        Rent_Start_Date: startIso,
+        Rent_End_Date: endIso,
+        title: b.title,
+        author: b.author,
+        coverTone: b.coverTone,
+        coverAccent: b.coverAccent,
+      });
+    }
+
+    for (const rs of readingBookings) {
+      createdBookings.push({
+        id: `BK-${Math.floor(1000 + Math.random() * 9000)}`,
+        Booking_Subtype: 'Normal_Booking',
+        locationId: rs.locationId,
+        locationName: rs.locationName,
+        spotName: rs.spotName,
+        dateStr: rs.dateStr,
+        dateLabel: rs.dateLabel,
+        startHour: rs.startHour,
+        duration: rs.duration,
+        timeRange: rs.timeRange,
+        seats: rs.seats,
+        total: rs.total,
+        createdAt: nowIso,
+      });
+    }
+
+    const nextOrders = [...createdOrders, ...(record.orders || [])];
+    const nextRentals = [...createdRentals, ...(record.rentals || [])];
+    const nextBookings = [...createdBookings, ...(record.bookings || [])];
+
+    db[key] = {
+      ...record,
+      orders: nextOrders,
+      rentals: nextRentals,
+      bookings: nextBookings,
+    };
+    saveDatabase(db);
+
+    return {
+      createdOrders,
+      createdRentals,
+      createdBookings,
+      orders: nextOrders,
+      rentals: nextRentals,
+      bookings: nextBookings,
+    };
   },
 
   async returnOrder(email, orderId) {
-    await delay(200);
+    await delay(160);
     const key = email.trim().toLowerCase();
     const db = loadDatabase();
     const record = db[key];
     if (!record) throw new Error('Session expired.');
 
-    const todayLabel = formatOffsetDate(0).label;
+    const todayLabel = formatDateShort(getTodayIso());
     const nextOrders = (record.orders || []).map((o) => {
-      if (o.id !== orderId) return o;
+      if ((o.Order_ID || o.id) !== orderId) return o;
       return {
         ...o,
-        status: 'Returned',
+        Status: 'Returned',
         returnedDate: todayLabel,
-        trackingSteps: [
-          ...(o.trackingSteps || []),
-          `Return scheduled & logged on ${todayLabel}`,
-        ],
       };
     });
     db[key] = { ...record, orders: nextOrders };
@@ -938,47 +1411,8 @@ export const accountService = {
     return nextOrders;
   },
 
-  async addToWishlist(email, book) {
-    await delay(140);
-    const key = email.trim().toLowerCase();
-    const db = loadDatabase();
-    const record = db[key];
-    if (!record) throw new Error('Session expired.');
-
-    const existing = record.wishlist || [];
-    if (existing.some((item) => item.id === book.id)) {
-      return existing;
-    }
-    const nextItem = {
-      id: book.id,
-      title: book.title,
-      author: book.author,
-      category: book.category,
-      coverTone: book.coverTone,
-      coverAccent: book.coverAccent,
-      buyPrice: book.buyPrice ?? 0,
-    };
-    const nextWishlist = [nextItem, ...existing];
-    db[key] = { ...record, wishlist: nextWishlist };
-    saveDatabase(db);
-    return nextWishlist;
-  },
-
-  async removeFromWishlist(email, bookId) {
-    await delay(140);
-    const key = email.trim().toLowerCase();
-    const db = loadDatabase();
-    const record = db[key];
-    if (!record) throw new Error('Session expired.');
-
-    const nextWishlist = (record.wishlist || []).filter((item) => item.id !== bookId);
-    db[key] = { ...record, wishlist: nextWishlist };
-    saveDatabase(db);
-    return nextWishlist;
-  },
-
   async loadSampleDataForUser(email) {
-    await delay(220);
+    await delay(200);
     const key = email.trim().toLowerCase();
     const db = loadDatabase();
     const record = db[key];
@@ -988,13 +1422,13 @@ export const accountService = {
       ...record,
       bookings: demo.bookings,
       orders: demo.orders,
-      wishlist: demo.wishlist,
+      rentals: demo.rentals,
     };
     saveDatabase(db);
     return {
       bookings: demo.bookings,
       orders: demo.orders,
-      wishlist: demo.wishlist,
+      rentals: demo.rentals,
     };
   },
 
@@ -1021,7 +1455,7 @@ export const accountService = {
       ...record.account,
       bookingsCount: (record.bookings || []).length,
       ordersCount: (record.orders || []).length,
-      wishlistCount: (record.wishlist || []).length,
+      rentalsCount: (record.rentals || []).length,
     }));
   },
 

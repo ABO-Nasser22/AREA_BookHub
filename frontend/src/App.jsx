@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import CartFeedbackDrawer from './components/CartFeedbackDrawer';
 import Footer from './components/Footer';
 import LibraryPage from './components/LibraryPage';
 import MobileBottomNav from './components/MobileBottomNav';
@@ -12,11 +13,7 @@ import { AreaProvider } from './context/AreaContext';
 import { AuthProvider } from './context/AuthContext';
 import { HobbyProvider } from './context/HobbyContext';
 import { RouterProvider, useRouter } from './context/RouterContext';
-import {
-  AccountClubsPage,
-  AccountTablesPage,
-  AccountWorkshopsPage,
-} from './pages/AccountHobbyPages';
+import { AccountTablesPage } from './pages/AccountHobbyPages';
 import {
   AccountAuthPage,
   AccountBookingsPage,
@@ -34,12 +31,8 @@ import { SellLandingPage, SellWizardPage } from './pages/SellPages';
 import { CartPage } from './pages/SecondaryPages';
 
 const HobbyOverviewPage = lazy(() => import('./pages/hobby/HobbyOverviewPage'));
-const WorkshopsPage = lazy(() => import('./pages/hobby/WorkshopsPage'));
-const WorkshopDetailPage = lazy(() => import('./pages/hobby/WorkshopDetailPage'));
-const ClubsPage = lazy(() => import('./pages/hobby/ClubsPage'));
-const ClubDetailPage = lazy(() => import('./pages/hobby/ClubDetailPage'));
 const TablesSuppliesPage = lazy(() => import('./pages/hobby/TablesSuppliesPage'));
-const ShowcasePage = lazy(() => import('./pages/hobby/ShowcasePage'));
+const ReaderPage = lazy(() => import('./pages/ReaderPage'));
 const SystemAdminPortal = lazy(() => import('./pages/systemAdmin/SystemAdminPortal'));
 const LibraryAdminPortal = lazy(() => import('./pages/libraryAdmin/LibraryAdminPortal'));
 const HubAdminPortal = lazy(() => import('./pages/hubAdmin/HubAdminPortal'));
@@ -119,42 +112,17 @@ function AppRoutes() {
         <HobbyOverviewPage />
       </Suspense>
     );
-  } else if (pathname === '/hobby-hub/workshops') {
-    content = (
-      <Suspense fallback={<HobbyRouteFallback />}>
-        <WorkshopsPage />
-      </Suspense>
-    );
-  } else if (pathname.startsWith('/hobby-hub/workshops/')) {
-    const workshopId = pathname.replace('/hobby-hub/workshops/', '').split('/')[0];
-    content = (
-      <Suspense fallback={<HobbyRouteFallback />}>
-        <WorkshopDetailPage workshopId={workshopId} />
-      </Suspense>
-    );
-  } else if (pathname === '/hobby-hub/clubs') {
-    content = (
-      <Suspense fallback={<HobbyRouteFallback />}>
-        <ClubsPage />
-      </Suspense>
-    );
-  } else if (pathname.startsWith('/hobby-hub/clubs/')) {
-    const clubId = pathname.replace('/hobby-hub/clubs/', '').split('/')[0];
-    content = (
-      <Suspense fallback={<HobbyRouteFallback />}>
-        <ClubDetailPage clubId={clubId} />
-      </Suspense>
-    );
   } else if (pathname === '/hobby-hub/tables') {
     content = (
       <Suspense fallback={<HobbyRouteFallback />}>
         <TablesSuppliesPage />
       </Suspense>
     );
-  } else if (pathname === '/hobby-hub/showcase') {
+  } else if (pathname.startsWith('/read/')) {
+    const listingId = decodeURIComponent(pathname.replace('/read/', '').split('/')[0] || '');
     content = (
       <Suspense fallback={<HobbyRouteFallback />}>
-        <ShowcasePage />
+        <ReaderPage listingId={listingId} />
       </Suspense>
     );
   } else if (pathname === '/sell' || pathname === '/sell-a-book') {
@@ -183,18 +151,6 @@ function AppRoutes() {
     content = (
       <ProtectedAccountRoute>
         <AccountBookingsPage />
-      </ProtectedAccountRoute>
-    );
-  } else if (pathname === '/account/workshops') {
-    content = (
-      <ProtectedAccountRoute>
-        <AccountWorkshopsPage />
-      </ProtectedAccountRoute>
-    );
-  } else if (pathname === '/account/clubs') {
-    content = (
-      <ProtectedAccountRoute>
-        <AccountClubsPage />
       </ProtectedAccountRoute>
     );
   } else if (pathname === '/account/tables') {
@@ -231,6 +187,7 @@ function AppRoutes() {
       <main style={{ flex: 1 }}>{content}</main>
       <Footer />
       <MobileBottomNav />
+      <CartFeedbackDrawer />
       <ToastContainer />
     </div>
   );

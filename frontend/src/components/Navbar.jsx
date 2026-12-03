@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   BookOpen,
   CalendarCheck,
   ChevronDown,
+  LayoutGrid,
   LogOut,
   Moon,
   Palette,
@@ -28,10 +30,24 @@ const NAV_LINKS = [
 export default function Navbar() {
   const { pathname, navigate } = useRouter();
   const { cartCount, theme, toggleTheme, notify } = useArea();
-  const { user, initials, isAuthenticated, signOut } = useAuth();
+  const {
+    user,
+    initials,
+    isAuthenticated,
+    expiryNotices,
+    dismissExpiryNotice,
+    signOut,
+  } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
   const menuRef = useRef(null);
+  const bellRef = useRef(null);
+
+  const activeNotices = useMemo(
+    () => (expiryNotices || []).filter((n) => !n.dismissed),
+    [expiryNotices]
+  );
 
   const isHome = pathname === '/';
 
@@ -44,18 +60,22 @@ export default function Navbar() {
 
   useEffect(() => {
     setMenuOpen(false);
+    setBellOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!menuOpen) return undefined;
     const handleOutside = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setMenuOpen(false);
+      }
+      if (bellRef.current && !bellRef.current.contains(e.target)) {
+        setBellOpen(false);
       }
     };
     const handleKey = (e) => {
       if (e.key === 'Escape') {
         setMenuOpen(false);
+        setBellOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -64,7 +84,7 @@ export default function Navbar() {
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [menuOpen]);
+  }, []);
 
   const handleSignOut = async () => {
     setMenuOpen(false);
@@ -155,7 +175,7 @@ export default function Navbar() {
           <Link
             to="/cart"
             aria-label={`Shopping cart with ${cartCount} items`}
-            className={`${styles.iconBtn} ${styles.desktopOnlyFlex} ${
+            className={`${styles.iconBtn} ${
               transparent ? styles.iconBtnLight : ''
             } ${isActive('/cart') ? styles.iconBtnActive : ''}`}
           >
@@ -163,15 +183,85 @@ export default function Navbar() {
             {cartCount > 0 && <span className={styles.badge}>{cartCount}</span>}
           </Link>
 
-          <Link
-            to="/account"
-            className={`${styles.accountBtn} ${
-              transparent ? styles.accountBtnLight : ''
-            } ${isActive('/account') ? styles.accountBtnActive : ''}`}
-          >
-            <User size={16} />
-            <span>Account</span>
-          </Link>
+          {isAuthenticated && (
+            <div className={styles.userMenuWrap} ref={bellRef}>
+              <button
+                type="button"
+                onClick={() => setBellOpen((prev) => !prev)}
+                aria-expanded={bellOpen}
+                aria-label={`Due date notifications (${activeNotices.length})`}
+                className={`${styles.iconBtn} ${transparent ? styles.iconBtnLight : ''}`}
+              >
+                <Bell size={18} />
+                {activeNotices.length > 0 && (
+                  <span className={styles.badge}>{activeNotices.length}</span>
+                )}
+              </button>
+
+              {bellOpen && (
+                <div
+                  role="region"
+                  aria-label="Rental expiry notices"
+                  className={styles.dropdown}
+                  style={{ width: 290 }}
+                >
+                  <div className={styles.dropdownHeader}>
+                    <p className={styles.dropdownName}>Due-Date Notices</p>
+                    <p className={styles.dropdownEmail}>
+                      Computed from Rent.End_Date
+                    </p>
+                  </div>
+                  {activeNotices.length === 0 ? (
+                    <p style={{ padding: '10px 12px', fontSize: '0.82rem', color: 'var(--area-text-medium)' }}>
+                      No rentals due soon or expired.
+                    </p>
+                  ) : (
+                    activeNotices.map((n) => (
+                      <div
+                        key={n.id}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 10,
+                          background: 'var(--area-bg-soft)',
+                          marginBottom: 6,
+                          fontSize: '0.8rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 6,
+                        }}
+                      >
+                        <span style={{ color: 'var(--area-text-primary)', fontWeight: 600 }}>
+                          {n.message}
+                        </span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                          <Link
+                            to="/account/orders"
+                            onClick={() => setBellOpen(false)}
+                            style={{ color: 'var(--area-amber-dark)', fontWeight: 700, textDecoration: 'none' }}
+                          >
+                            Orders &amp; Renew
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => dismissExpiryNotice(n.id)}
+                            style={{
+                              border: 'none',
+                              background: 'transparent',
+                              color: 'var(--area-text-medium)',
+                              cursor: 'pointer',
+                              fontSize: '0.76rem',
+                            }}
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {isAuthenticated ? (
             <div className={styles.userMenuWrap} ref={menuRef}>
@@ -239,13 +329,13 @@ export default function Navbar() {
                     <span>My Bookings</span>
                   </Link>
                   <Link
-                    to="/account/workshops"
+                    to="/account/tables"
                     role="menuitem"
                     onClick={() => setMenuOpen(false)}
                     className={styles.dropdownItem}
                   >
-                    <Palette size={15} aria-hidden="true" />
-                    <span>My Workshops</span>
+                    <LayoutGrid size={15} aria-hidden="true" />
+                    <span>My Table Bookings</span>
                   </Link>
                   <Link
                     to="/account/orders"
@@ -281,9 +371,17 @@ export default function Navbar() {
               )}
             </div>
           ) : (
-            <Link to="/auth?mode=signup" className={styles.signUpBtn}>
-              Sign Up
-            </Link>
+            <div className={styles.authBtnRow}>
+              <Link
+                to="/auth?mode=signin"
+                className={`${styles.signInBtn} ${transparent ? styles.signInBtnLight : ''}`}
+              >
+                Sign In
+              </Link>
+              <Link to="/auth?mode=signup" className={styles.signUpBtn}>
+                Sign Up
+              </Link>
+            </div>
           )}
         </div>
       </div>

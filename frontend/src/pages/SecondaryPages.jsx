@@ -1,273 +1,161 @@
 import { useState } from 'react';
 import {
   BookOpen,
-  CalendarCheck,
   CheckCircle2,
-  MapPin,
-  Paintbrush,
+  CreditCard,
   ShoppingBag,
-  Tag,
   Trash2,
 } from 'lucide-react';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { useHobby } from '../context/HobbyContext';
 import { Link, useRouter } from '../context/RouterContext';
-import { HOBBY_VENUES } from '../data/catalog';
 import styles from './SecondaryPages.module.css';
 
-export function HobbyHubPage() {
-  const { notify } = useArea();
-
-  return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Hobby Hub</h1>
-        <p className={styles.subtitle}>
-          Neighborhood studios stocked with watercolor brushes, embroidery hoops,
-          and yarn — ready for quiet creative hours.
-        </p>
-      </div>
-
-      <div className={styles.grid}>
-        {HOBBY_VENUES.map((venue) => (
-          <article key={venue.id} className={styles.card}>
-            <div>
-              <div className={styles.badgeRow}>
-                {venue.hobbies.map((h) => (
-                  <span key={h} className={styles.badge}>
-                    {h}
-                  </span>
-                ))}
-              </div>
-              <h2 className={styles.cardTitle}>{venue.name}</h2>
-              <p className={styles.meta}>
-                <MapPin size={14} />
-                <span>{venue.address} · {venue.openingHours}</span>
-              </p>
-              <p className={styles.desc}>{venue.description}</p>
-            </div>
-            <div className={styles.cardFooter}>
-              <span className={styles.price}>From ${venue.hourlyPrice}/hr</span>
-              <button
-                type="button"
-                onClick={() =>
-                  notify(`Interest noted for ${venue.name}. Full hobby studio booking coming soon!`)
-                }
-                className={styles.primaryBtn}
-              >
-                <Paintbrush size={14} />
-                <span>Reserve Studio</span>
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function SellBookPage() {
-  const { listings, addListing, notify } = useArea();
-  const [title, setTitle] = useState('');
-  const [author, setAuthor] = useState('');
-  const [price, setPrice] = useState('');
-  const [condition, setCondition] = useState('Good');
-  const [description, setDescription] = useState('');
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!title.trim() || !author.trim() || !price) {
-      notify('Please fill in title, author, and price.');
-      return;
-    }
-    addListing({
-      title: title.trim(),
-      author: author.trim(),
-      price: Number(price),
-      condition,
-      description: description.trim(),
-    });
-    setTitle('');
-    setAuthor('');
-    setPrice('');
-    setDescription('');
-    notify(`"${title.trim()}" listed for sale`);
-  };
-
-  return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Sell Your Books</h1>
-        <p className={styles.subtitle}>
-          Give well-loved editions a second home in the neighborhood library.
-        </p>
-      </div>
-
-      <div className={styles.twoCol}>
-        <form onSubmit={handleSubmit} className={styles.formCard}>
-          <h2 className={styles.sectionHeading}>
-            <Tag size={18} />
-            <span>Create a Listing</span>
-          </h2>
-          <label className={styles.field}>
-            <span>Book Title</span>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., The Poetics of Space"
-            />
-          </label>
-          <label className={styles.field}>
-            <span>Author</span>
-            <input
-              type="text"
-              required
-              value={author}
-              onChange={(e) => setAuthor(e.target.value)}
-              placeholder="e.g., Gaston Bachelard"
-            />
-          </label>
-          <div className={styles.fieldRow}>
-            <label className={styles.field}>
-              <span>Price ($)</span>
-              <input
-                type="number"
-                min="1"
-                step="0.5"
-                required
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                placeholder="14.00"
-              />
-            </label>
-            <label className={styles.field}>
-              <span>Condition</span>
-              <select
-                value={condition}
-                onChange={(e) => setCondition(e.target.value)}
-              >
-                <option value="Like New">Like New</option>
-                <option value="Good">Good</option>
-                <option value="Well-loved">Well-loved</option>
-              </select>
-            </label>
-          </div>
-          <label className={styles.field}>
-            <span>Short Description</span>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Notes on edition, binding, or margin condition..."
-            />
-          </label>
-          <button type="submit" className={styles.primaryBtn}>
-            Publish Listing
-          </button>
-        </form>
-
-        <div className={styles.card}>
-          <h2 className={styles.sectionHeading}>Your Active Listings</h2>
-          {listings.length === 0 ? (
-            <p className={styles.emptyText}>
-              You haven&apos;t listed any books yet. Use the form to add your first edition.
-            </p>
-          ) : (
-            <div className={styles.listStack}>
-              {listings.map((item) => (
-                <div key={item.id} className={styles.listItem}>
-                  <div>
-                    <p className={styles.itemTitle}>{item.title}</p>
-                    <p className={styles.itemSub}>
-                      {item.author} · {item.condition}
-                    </p>
-                  </div>
-                  <span className={styles.price}>${item.price.toFixed(2)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
+/**
+ * /cart — Client cart page committing Purchases (Order + Order_Item + Transaction),
+ * Rentals (Rent + Order/Transaction), Reading Space Normal_Bookings, and Hobby_Bookings.
+ * Removing a cart item supports deferred-commit Undo.
+ */
 export function CartPage() {
-  const { cart, removeFromCart, checkoutCart, notify } = useArea();
-  const { isAuthenticated } = useAuth();
-  const { reserveHobbyTable } = useHobby();
+  const {
+    cart,
+    removeFromCart,
+    clearCart,
+    notify,
+    scheduleUndoableAction,
+    isPendingRemoval,
+  } = useArea();
+  const { isAuthenticated, checkoutCartOrder } = useAuth();
+  const { createHobbyBooking } = useHobby();
   const { navigate } = useRouter();
-  const [checkedOutRef, setCheckedOutRef] = useState('');
 
-  const total = cart.reduce((sum, item) => {
-    if (item.kind === 'book-buy' || item.kind === 'hobby-supply') {
-      return sum + item.unitPrice * (item.quantity || 1);
+  const [paymentMethod, setPaymentMethod] = useState('Card •• 4242');
+  const [submitting, setSubmitting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
+  const [confirmation, setConfirmation] = useState(null);
+
+  const activeItems = cart.filter((item) => !isPendingRemoval(`cart:${item.id}`));
+
+  const total = activeItems.reduce((sum, item) => {
+    if (item.kind === 'book-buy') {
+      return sum + Number(item.unitPrice || 0) * Number(item.quantity || 1);
     }
     if (item.kind === 'book-borrow') {
-      return sum + item.weeklyPrice * item.weeks;
-    }
-    if (item.kind === 'reading-space') {
-      return sum + item.hourlyPrice * item.hours * item.seats;
+      return sum + Number(item.weeklyPrice || 0) * Number(item.weeks || 1);
     }
     if (item.kind === 'hobby-table') {
-      return sum + item.total;
+      return sum + Number(item.total || 0);
     }
-    return sum;
+    return sum + Number(item.hourlyPrice || 0) * Number(item.hours || 1) * Number(item.seats || 1);
   }, 0);
 
   const handleCheckout = async () => {
-    if (isAuthenticated) {
-      const tableItems = cart.filter((item) => item.kind === 'hobby-table');
-      for (const tb of tableItems) {
-        await reserveHobbyTable({
-          tableTypeId: tb.tableTypeId,
-          tableTypeName: tb.tableTypeName,
-          studioName: tb.studioName,
-          dateStr: tb.dateStr,
-          dateLabel: tb.dateLabel,
-          startHour: tb.startHour,
-          duration: tb.duration,
-          partySize: tb.partySize,
-          addOnIds: tb.addOnIds || [],
-          addOnLabels: tb.addOnLabels || [],
-          total: tb.total,
-          notes: tb.notes || '',
+    if (activeItems.length === 0) return;
+    if (!isAuthenticated) {
+      notify('Please sign in to complete your checkout', 'info');
+      navigate('/auth?mode=signin&redirect=%2Fcart');
+      return;
+    }
+
+    setSubmitting(true);
+    setCheckoutError('');
+    try {
+      const hobbyItems = activeItems.filter((i) => i.kind === 'hobby-table');
+      for (const h of hobbyItems) {
+        await createHobbyBooking({
+          Listing_ID: h.Listing_ID,
+          Date: h.Date,
+          Start_Hour: h.Start_Hour,
+          Duration_Hours: h.Duration_Hours,
+          Booked_Places: h.Booked_Places,
+          equipmentSelections: h.equipmentSelections || [],
         });
       }
+
+      const res = await checkoutCartOrder({
+        cartItems: activeItems.filter((i) => i.kind !== 'hobby-table'),
+        paymentMethod,
+      });
+
+      clearCart();
+      setConfirmation({
+        orders: res.createdOrders,
+        rentals: res.createdRentals,
+        bookings: res.createdBookings,
+        paymentMethod,
+      });
+      notify('Checkout complete — Transaction & Bookings recorded');
+    } catch (err) {
+      setCheckoutError(err.message || 'Unable to complete checkout.');
+    } finally {
+      setSubmitting(false);
     }
-    const ref = checkoutCart();
-    setCheckedOutRef(ref);
-    notify(`Order ${ref} confirmed!`);
   };
+
+  // Collect soft-copy access links created during checkout
+  const digitalLinks = [];
+  if (confirmation) {
+    (confirmation.orders || []).forEach((ord) => {
+      (ord.Items || []).forEach((item) => {
+        if (item.Digital_or_Physical !== 'Physical' && item.Listing_ID) {
+          digitalLinks.push({
+            listingId: item.Listing_ID,
+            title: item.Title,
+            label: 'Purchased Soft Copy',
+          });
+        }
+      });
+    });
+    (confirmation.rentals || []).forEach((r) => {
+      if (r.Digital_or_Physical !== 'Physical' && r.Listing_ID) {
+        digitalLinks.push({
+          listingId: r.Listing_ID,
+          title: r.Title,
+          label: `Rented until ${r.End_Date}`,
+        });
+      }
+    });
+  }
 
   return (
     <div className={styles.page}>
       <div className={styles.header}>
         <h1 className={styles.title}>Cart</h1>
         <p className={styles.subtitle}>
-          Review your books, lending reservations, and reading space bookings.
+          Review books to buy, rentals, and studio bookings before payment.
         </p>
       </div>
 
-      {checkedOutRef ? (
-        <div className={styles.confirmCard}>
+      {confirmation ? (
+        <div className={styles.confirmCard} aria-live="polite">
           <CheckCircle2 size={36} className={styles.confirmIcon} />
-          <h2 className={styles.cardTitle}>Order Confirmed</h2>
+          <h2 className={styles.cardTitle}>Checkout Confirmed</h2>
           <p className={styles.desc}>
-            Reference <strong>{checkedOutRef}</strong> has been saved to your account.
+            Paid via <strong>{confirmation.paymentMethod}</strong>.{' '}
+            {confirmation.orders.map((o) => o.Order_ID).join(', ') || 'Bookings recorded'}.
           </p>
+
+          {digitalLinks.length > 0 && (
+            <div style={{ width: '100%', maxWidth: 460, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {digitalLinks.map((d) => (
+                <Link
+                  key={d.listingId}
+                  to={`/read/${encodeURIComponent(d.listingId)}`}
+                  className={styles.primaryBtn}
+                  style={{ justifyContent: 'center' }}
+                >
+                  <BookOpen size={15} aria-hidden="true" />
+                  <span>Open soft copy · {d.title} ({d.label})</span>
+                </Link>
+              ))}
+            </div>
+          )}
+
           <div className={styles.confirmBtns}>
-            <button
-              type="button"
-              onClick={() => navigate('/account')}
-              className={styles.primaryBtn}
-            >
-              View My Account
-            </button>
+            <Link to="/account/orders" className={styles.primaryBtn}>
+              Orders &amp; Lendings
+            </Link>
             <Link to="/books" className={styles.secondaryBtn}>
               Browse More Books
             </Link>
@@ -278,7 +166,7 @@ export function CartPage() {
           <ShoppingBag size={28} className={styles.emptyIcon} />
           <h2 className={styles.cardTitle}>Your cart is empty</h2>
           <p className={styles.desc}>
-            Explore our catalog of books or reserve a quiet reading space.
+            Explore Books, Reading Spaces, or Hobby Hub tables to add items.
           </p>
           <div className={styles.confirmBtns}>
             <Link to="/books" className={styles.primaryBtn}>
@@ -293,28 +181,33 @@ export function CartPage() {
         <div className={styles.twoCol}>
           <div className={styles.listStack}>
             {cart.map((item) => {
+              const cancelling = isPendingRemoval(`cart:${item.id}`);
               const itemTotal =
-                item.kind === 'book-buy' || item.kind === 'hobby-supply'
-                  ? item.unitPrice * (item.quantity || 1)
+                item.kind === 'book-buy'
+                  ? Number(item.unitPrice || 0) * Number(item.quantity || 1)
                   : item.kind === 'book-borrow'
-                    ? item.weeklyPrice * item.weeks
+                    ? Number(item.weeklyPrice || 0) * Number(item.weeks || 1)
                     : item.kind === 'hobby-table'
-                      ? item.total
-                      : item.hourlyPrice * item.hours * item.seats;
+                      ? Number(item.total || 0)
+                      : Number(item.hourlyPrice || 0) * Number(item.hours || 1) * Number(item.seats || 1);
 
               return (
-                <div key={item.id} className={styles.cartItem}>
+                <div
+                  key={item.id}
+                  className={styles.cartItem}
+                  style={cancelling ? { opacity: 0.6, borderStyle: 'dashed' } : undefined}
+                >
                   <div>
                     <span className={styles.badge}>
-                      {item.kind === 'book-buy'
-                        ? 'Purchase'
-                        : item.kind === 'hobby-supply'
-                          ? 'Hobby Supply'
+                      {cancelling
+                        ? 'cancelling...'
+                        : item.kind === 'book-buy'
+                          ? 'Purchase'
                           : item.kind === 'hobby-table'
-                            ? 'Hobby Table'
+                            ? 'Hobby_Booking'
                             : item.kind === 'book-borrow'
-                              ? 'Borrow & Reserve'
-                              : 'Reading Space'}
+                              ? 'Rent'
+                              : 'Normal_Booking'}
                     </span>
                     <p className={styles.itemTitle}>
                       {item.kind === 'reading-space'
@@ -322,22 +215,29 @@ export function CartPage() {
                         : item.title}
                     </p>
                     <p className={styles.itemSub}>
-                      {(item.kind === 'book-buy' || item.kind === 'hobby-supply') &&
-                        `${item.author} · ${item.condition || 'New'} · Qty ${item.quantity || 1}`}
+                      {item.kind === 'book-buy' &&
+                        `${item.author} · ${item.Provider_Name || 'AREA'} · Qty ${item.quantity || 1}`}
                       {item.kind === 'book-borrow' &&
-                        `${item.author} · ${item.format} · ${item.startDate} – ${item.endDate}`}
+                        `${item.author} · ${item.weeks} wk(s) · ${item.startDate} – ${item.endDate}`}
                       {item.kind === 'reading-space' &&
-                        `${item.dateLabel} · ${item.timeRange} · ${item.seats} reader${item.seats > 1 ? 's' : ''}`}
+                        `${item.dateLabel} · ${item.timeRange} · ${item.seats} seat(s)`}
                       {item.kind === 'hobby-table' &&
-                        `${item.dateLabel} · ${item.timeRange} · ${item.partySize} makers`}
+                        `${item.dateLabel} · ${item.timeRange} · ${item.Booked_Places} place(s)`}
                     </p>
                   </div>
                   <div className={styles.cartRight}>
                     <span className={styles.price}>${itemTotal.toFixed(2)}</span>
                     <button
                       type="button"
-                      onClick={() => removeFromCart(item.id)}
-                      aria-label="Remove item"
+                      disabled={cancelling}
+                      onClick={() =>
+                        scheduleUndoableAction({
+                          key: `cart:${item.id}`,
+                          label: `"${item.title || item.locationName}" removed from cart`,
+                          commit: () => removeFromCart(item.id),
+                        })
+                      }
+                      aria-label="Remove item from cart"
                       className={styles.removeBtn}
                     >
                       <Trash2 size={15} />
@@ -349,136 +249,65 @@ export function CartPage() {
           </div>
 
           <div className={styles.summaryCard}>
-            <h2 className={styles.sectionHeading}>Order Summary</h2>
+            <h2 className={styles.sectionHeading}>Order &amp; Transaction Summary</h2>
             <div className={styles.summaryRow}>
-              <span>Items</span>
-              <span>{cart.length}</span>
+              <span>Active Items</span>
+              <span>{activeItems.length}</span>
             </div>
+
+            <label
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                marginTop: 10,
+                fontSize: '0.84rem',
+                fontWeight: 600,
+              }}
+            >
+              <span>
+                <CreditCard size={13} aria-hidden="true" /> Payment Method
+              </span>
+              <select
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value)}
+                style={{
+                  minHeight: 42,
+                  padding: '0 10px',
+                  borderRadius: 10,
+                  border: '1px solid var(--area-border-dark)',
+                  background: 'var(--area-bg-soft)',
+                  color: 'var(--area-text-primary)',
+                }}
+              >
+                <option value="Card •• 4242">Card •• 4242</option>
+                <option value="AREA Desk Cash">AREA Desk Cash</option>
+              </select>
+            </label>
+
             <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
               <span>Total</span>
               <strong>${total.toFixed(2)}</strong>
             </div>
+
+            {checkoutError && (
+              <p style={{ color: 'var(--area-status-danger-text)', fontSize: '0.84rem' }}>
+                {checkoutError}
+              </p>
+            )}
+
             <button
               type="button"
+              disabled={submitting || activeItems.length === 0}
               onClick={handleCheckout}
               className={styles.primaryBtn}
               style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}
             >
-              Complete Reservation &amp; Order
+              {submitting ? 'Completing Transaction…' : 'Complete Payment & Bookings'}
             </button>
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-export function AccountPage() {
-  const { bookings, orders, cancelBooking, notify } = useArea();
-
-  return (
-    <div className={styles.page}>
-      <div className={styles.accountTop}>
-        <div>
-          <h1 className={styles.title}>Account</h1>
-          <p className={styles.subtitle}>
-            Manage your reader&apos;s card, reading space reservations, and book orders.
-          </p>
-        </div>
-        <div className={styles.authLinks}>
-          <Link to="/auth?mode=signin" className={styles.secondaryBtn}>
-            Sign In
-          </Link>
-          <Link to="/auth?mode=signup" className={styles.primaryBtn}>
-            Sign Up
-          </Link>
-        </div>
-      </div>
-
-      <div className={styles.twoCol}>
-        <section className={styles.card}>
-          <h2 className={styles.sectionHeading}>
-            <CalendarCheck size={18} />
-            <span>Reading Space Bookings</span>
-          </h2>
-          {bookings.length === 0 ? (
-            <p className={styles.emptyText}>
-              No reading space reservations yet.{' '}
-              <Link to="/reading-spaces" className={styles.inlineLink}>
-                Book a space
-              </Link>
-              .
-            </p>
-          ) : (
-            <div className={styles.listStack}>
-              {bookings.map((b) => (
-                <div key={b.id} className={styles.listItem}>
-                  <div>
-                    <p className={styles.itemTitle}>
-                      {b.locationName} · {b.spotName}
-                    </p>
-                    <p className={styles.itemSub}>
-                      {b.dateLabel} · {b.timeRange} · {b.seats} reader
-                      {b.seats > 1 ? 's' : ''}
-                    </p>
-                    <span
-                      className={`${styles.statusTag} ${
-                        b.status === 'Cancelled' ? styles.statusCancelled : ''
-                      }`}
-                    >
-                      {b.status}
-                    </span>
-                  </div>
-                  <div className={styles.cartRight}>
-                    <span className={styles.price}>${b.total.toFixed(2)}</span>
-                    {b.status !== 'Cancelled' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          cancelBooking(b.id);
-                          notify('Booking cancelled');
-                        }}
-                        className={styles.cancelLink}
-                      >
-                        Cancel
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className={styles.card}>
-          <h2 className={styles.sectionHeading}>
-            <BookOpen size={18} />
-            <span>Book Orders &amp; Lendings</span>
-          </h2>
-          {orders.length === 0 ? (
-            <p className={styles.emptyText}>
-              No book orders yet.{' '}
-              <Link to="/books" className={styles.inlineLink}>
-                Explore Books
-              </Link>
-              .
-            </p>
-          ) : (
-            <div className={styles.listStack}>
-              {orders.map((o) => (
-                <div key={o.id} className={styles.listItem}>
-                  <div>
-                    <p className={styles.itemTitle}>{o.title}</p>
-                    <p className={styles.itemSub}>{o.detail}</p>
-                    <span className={styles.statusTag}>{o.status}</span>
-                  </div>
-                  <span className={styles.price}>${o.total.toFixed(2)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
     </div>
   );
 }

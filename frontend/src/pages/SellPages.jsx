@@ -6,7 +6,7 @@ import { useRouter } from '../context/RouterContext';
 import styles from './SellPages.module.css';
 
 /**
- * /sell (and /sell-a-book) — Community book selling & donation landing page.
+ * /sell (and /sell-a-book) — Community Listed_Book exchange landing page.
  */
 export function SellLandingPage() {
   const scrollToHowItWorks = () => {
@@ -23,7 +23,7 @@ export function SellLandingPage() {
 }
 
 /**
- * /sell/new — Protected multi-step wizard for listing or editing a book submission.
+ * /sell/new — Protected multi-step wizard for creating or editing a Book + Listed_Book.
  */
 export function SellWizardPage() {
   const { searchParams } = useRouter();
@@ -31,11 +31,11 @@ export function SellWizardPage() {
 
   const editId = searchParams.get('edit');
   const existingListing = editId
-    ? sellerListings.find((item) => item.id === editId) || null
+    ? sellerListings.find((item) => item.Listing_ID === editId) || null
     : null;
 
   const prefill = {
-    isbn: searchParams.get('isbn') || '',
+    bookId: searchParams.get('bookId') || '',
     title: searchParams.get('title') || '',
     author: searchParams.get('author') || '',
     category: searchParams.get('category') || '',
@@ -44,7 +44,7 @@ export function SellWizardPage() {
   return (
     <div className={styles.wizardPage}>
       <SellWizard
-        key={existingListing?.id || `${prefill.title}-${prefill.isbn}`}
+        key={existingListing?.Listing_ID || `${prefill.bookId}-${prefill.title}`}
         prefill={prefill}
         existingListing={existingListing}
       />

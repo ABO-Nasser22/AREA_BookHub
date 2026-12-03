@@ -1,23 +1,14 @@
-import {
-  CalendarDays,
-  Image,
-  LayoutGrid,
-  Sparkles,
-  Users,
-} from 'lucide-react';
+import { LayoutGrid, Sparkles } from 'lucide-react';
 import { Link, useRouter } from '../../context/RouterContext';
 import styles from './HobbySubnav.module.css';
 
 const HOBBY_TABS = [
-  { to: '/hobby-hub', label: 'Overview', icon: Sparkles, exact: true },
-  { to: '/hobby-hub/workshops', label: 'Workshops', icon: CalendarDays },
-  { to: '/hobby-hub/clubs', label: 'Clubs', icon: Users },
-  { to: '/hobby-hub/tables', label: 'Tables', icon: LayoutGrid },
-  { to: '/hobby-hub/showcase', label: 'Showcase', icon: Image },
+  { to: '/hobby-hub', label: 'Overview & Hubs', icon: Sparkles, exact: true },
+  { to: '/hobby-hub/tables', label: 'Reserve Hobby Table', icon: LayoutGrid },
 ];
 
 /**
- * Horizontal sub-navigation inside Hobby Hub (scrollable tab bar on mobile).
+ * Horizontal sub-navigation inside Hobby Hub (aligned strictly to ERD Hubs, Rooms, Listed_Bookings).
  */
 export default function HobbySubnav() {
   const { pathname } = useRouter();
