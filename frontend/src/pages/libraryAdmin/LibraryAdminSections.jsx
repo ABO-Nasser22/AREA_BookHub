@@ -1,0 +1,1075 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  DollarSign,
+  ExternalLink,
+  Globe,
+  Package,
+  Pencil,
+  Plus,
+  ShoppingBag,
+  Tags,
+  Trash2,
+} from 'lucide-react';
+import {
+  ChartCard,
+  ConfirmDialog,
+  DataTable,
+  FilterBar,
+  FormDrawer,
+  StatCard,
+  StatusBadge,
+} from '../../components/admin/AdminPrimitives';
+import styles from '../../components/admin/AdminTheme.module.css';
+
+/* 1. Overview */
+export function LibraryOverviewSection({ data, onNavigate }) {
+  const { books, listings, rents, orders, activity, monthlyTrend } = data;
+  const physicalCopies = listings.reduce(
+    (s, l) => s + (l.Status !== 'Paused' ? Number(l.Quantity || 0) : 0),
+    0
+  );
+  const digitalCount = books.filter(
+    (b) => b.Digital_or_Physical === 'Digital' || b.Digital_or_Physical === 'Both'
+  ).length;
+  const activeRentals = rents.filter((r) => r.Status === 'Active').length;
+  const overdueReturns = rents.filter((r) => r.Status === 'Overdue').length;
+  const pendingBorrows = rents.filter((r) => r.Status === 'Pending').length;
+  const completedOrders = orders.filter((o) => o.Status !== 'Cancelled');
+  const revenue =
+    completedOrders.reduce((s, o) => s + Number(o.Transaction?.Total_Price || 0), 0) +
+    rents
+      .filter((r) => r.Status !== 'Rejected')
+      .reduce((s, r) => s + Number(r.Total_Price || 0), 0);
+
+  const lowStock = listings
+    .filter((l) => l.Quantity <= 2)
+    .map((l) => ({
+      ...l,
+      title: books.find((b) => b.Book_ID === l.Book_ID)?.Title || l.Book_ID,
+    }));
+
+  return (
+    <div className={styles.pageStack}>
+      <div className={styles.sectionTop}>
+        <div>
+          <h1 className={styles.pageTitle}>{data.library.Name} · Overview</h1>
+          <p className={styles.pageSub}>
+            Inventory, lending requests, digital access, and financial ledger for your branch.
+          </p>
+        </div>
+      </div>
+
+      <div className={styles.statsGrid}>
+        <StatCard label="Total Titles" value={books.length} sublabel="Managed catalog" icon={<BookOpen size={16} />} />
+        <StatCard label="Physical Copies" value={physicalCopies} sublabel={`${listings.length} active listings`} icon={<Package size={16} />} />
+        <StatCard label="Digital Books" value={digitalCount} sublabel="Online reader enabled" icon={<Globe size={16} />} />
+        <StatCard label="Active Rentals" value={activeRentals} sublabel={`${pendingBorrows} pending requests`} icon={<Clock size={16} />} />
+        <StatCard label="Overdue Returns" value={overdueReturns} sublabel="Require follow-up" icon={<AlertTriangle size={16} />} />
+        <StatCard label="Pending Borrows" value={pendingBorrows} sublabel="Awaiting approval" icon={<CheckCircle2 size={16} />} />
+        <StatCard label="Orders This Month" value={completedOrders.length} sublabel="Purchases processed" icon={<ShoppingBag size={16} />} />
+        <StatCard label="Revenue" value={`$${revenue.toFixed(0)}`} sublabel="Orders + rentals" icon={<DollarSign size={16} />} />
+      </div>
+
+      <div className={styles.twoCol}>
+        <ChartCard
+          title="Monthly Rentals"
+          subtitle="Completed & active lending checkouts"
+          data={monthlyTrend}
+          dataKey="rentals"
+          color="var(--area-sage)"
+        />
+        <ChartCard
+          title="Monthly Orders"
+          subtitle="Branch book sales volume"
+          data={monthlyTrend}
+          dataKey="orders"
+          color="var(--area-amber)"
+        />
+      </div>
+
+      <div className={styles.twoCol}>
+        <section className={styles.card}>
+          <div className={styles.sectionTop} style={{ marginBottom: '0.75rem' }}>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 700 }}>
+              Low-Stock &amp; Out-of-Stock Alerts
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('listings')}
+              className={`${styles.btnSecondary} ${styles.btnSm}`}
+            >
+              Manage Listings
+            </button>
+          </div>
+          {lowStock.length === 0 ? (
+            <p className={styles.pageSub}>All listings have healthy stock levels.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+              {lowStock.map((item) => (
+                <div
+                  key={item.Listing_ID}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                    padding: '0.75rem',
+                    borderRadius: '14px',
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg)',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <strong style={{ fontSize: '0.86rem' }}>{item.title}</strong>
+                    <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                      {item.Listing_ID} · {item.Quantity} left
+                    </p>
+                  </div>
+                  <StatusBadge label={item.Quantity === 0 ? 'Out of Stock' : 'Low Stock'} />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className={styles.card}>
+          <div className={styles.sectionTop} style={{ marginBottom: '0.75rem' }}>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 700 }}>
+              Recent Branch Activity
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('borrowing')}
+              className={`${styles.btnSecondary} ${styles.btnSm}`}
+            >
+              View Borrowing
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            {activity.slice(0, 5).map((act) => (
+              <div
+                key={act.id}
+                style={{
+                  padding: '0.7rem',
+                  borderRadius: '14px',
+                  border: '1px solid var(--border)',
+                  background: 'var(--bg)',
+                  fontSize: '0.82rem',
+                }}
+              >
+                <p style={{ fontWeight: 600 }}>{act.message}</p>
+                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  {act.time}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/* 2. Library Profile */
+export function LibraryProfileSection({ library, onSave }) {
+  const [form, setForm] = useState({
+    Name: library.Name || '',
+    Phone: library.Phone || '',
+    Library_Location: library.Library_Location || '',
+    Opening_Hours: library.Opening_Hours || '',
+  });
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!form.Name.trim() || !form.Phone.trim() || !form.Library_Location.trim()) {
+      setError('Name, phone, and location are required.');
+      return;
+    }
+    setError('');
+    setSaving(true);
+    try {
+      await onSave(form);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className={styles.pageStack}>
+      <div>
+        <h1 className={styles.pageTitle}>Library Profile</h1>
+        <p className={styles.pageSub}>
+          Entity: <code>Library ({library.Library_ID})</code> — update public branch details.
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className={styles.card} style={{ maxWidth: '42rem', display: 'grid', gap: '1rem' }}>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Library Name *</span>
+          <input
+            type="text"
+            value={form.Name}
+            onChange={(e) => setForm({ ...form, Name: e.target.value })}
+            className={styles.fieldControl}
+            required
+          />
+        </label>
+
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Phone *</span>
+          <input
+            type="text"
+            value={form.Phone}
+            onChange={(e) => setForm({ ...form, Phone: e.target.value })}
+            className={styles.fieldControl}
+            required
+          />
+        </label>
+
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Library_Location *</span>
+          <input
+            type="text"
+            value={form.Library_Location}
+            onChange={(e) => setForm({ ...form, Library_Location: e.target.value })}
+            className={styles.fieldControl}
+            required
+          />
+        </label>
+
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Opening Hours</span>
+          <input
+            type="text"
+            value={form.Opening_Hours}
+            onChange={(e) => setForm({ ...form, Opening_Hours: e.target.value })}
+            className={styles.fieldControl}
+          />
+        </label>
+
+        {error && <p className={styles.fieldError} role="alert">{error}</p>}
+
+        <div>
+          <button type="submit" disabled={saving} className={styles.btnPrimary}>
+            {saving ? 'Saving…' : 'Save Library Profile'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/* 3. Book Catalog */
+export function BookCatalogSection({ books, categories, listings, onSaveBook, onDeleteBook }) {
+  const [search, setSearch] = useState('');
+  const [catFilter, setCatFilter] = useState('All');
+  const [formatFilter, setFormatFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [sortBy, setSortBy] = useState('title');
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingBook, setEditingBook] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [formError, setFormError] = useState('');
+
+  const [form, setForm] = useState({
+    Title: '',
+    Author: '',
+    Description: '',
+    Digital_or_Physical: 'Both',
+    URL: '',
+    Category_IDs: [],
+  });
+
+  const getListingStatus = (bookId) =>
+    listings.find((l) => l.Book_ID === bookId)?.Status || 'Active';
+
+  const getCategoryNames = (ids = []) =>
+    ids
+      .map((id) => categories.find((c) => c.Category_ID === id)?.Category_Name)
+      .filter(Boolean)
+      .join(', ') || 'Uncategorized';
+
+  const filtered = useMemo(() => {
+    const list = books.filter((b) => {
+      if (catFilter !== 'All' && !(b.Category_IDs || []).includes(catFilter)) return false;
+      if (formatFilter !== 'All' && b.Digital_or_Physical !== formatFilter) return false;
+      if (statusFilter !== 'All' && getListingStatus(b.Book_ID) !== statusFilter) return false;
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
+        return (
+          b.Title.toLowerCase().includes(q) ||
+          b.Author.toLowerCase().includes(q) ||
+          b.Book_ID.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+    return [...list].sort((a, b) =>
+      sortBy === 'author'
+        ? a.Author.localeCompare(b.Author)
+        : a.Title.localeCompare(b.Title)
+    );
+  }, [books, listings, catFilter, formatFilter, statusFilter, search, sortBy]);
+
+  const openAdd = () => {
+    setEditingBook(null);
+    setFormError('');
+    setForm({
+      Title: '',
+      Author: '',
+      Description: '',
+      Digital_or_Physical: 'Both',
+      URL: '',
+      Category_IDs: categories[0] ? [categories[0].Category_ID] : [],
+    });
+    setDrawerOpen(true);
+  };
+
+  const openEdit = (book) => {
+    setEditingBook(book);
+    setFormError('');
+    setForm({
+      Title: book.Title,
+      Author: book.Author,
+      Description: book.Description,
+      Digital_or_Physical: book.Digital_or_Physical,
+      URL: book.URL || '',
+      Category_IDs: book.Category_IDs || [],
+    });
+    setDrawerOpen(true);
+  };
+
+  const toggleCat = (catId) => {
+    setForm((prev) => {
+      const exists = prev.Category_IDs.includes(catId);
+      return {
+        ...prev,
+        Category_IDs: exists
+          ? prev.Category_IDs.filter((id) => id !== catId)
+          : [...prev.Category_IDs, catId],
+      };
+    });
+  };
+
+  const handleSave = async () => {
+    if (!form.Title.trim() || !form.Author.trim()) {
+      setFormError('Title and Author are required.');
+      return;
+    }
+    if (
+      (form.Digital_or_Physical === 'Digital' || form.Digital_or_Physical === 'Both') &&
+      !form.URL.trim()
+    ) {
+      setFormError('Please provide a digital reader URL for Digital/Both books.');
+      return;
+    }
+    await onSaveBook(form, editingBook?.Book_ID || null);
+    setDrawerOpen(false);
+  };
+
+  return (
+    <div className={styles.pageStack}>
+      <div className={styles.sectionTop}>
+        <div>
+          <h1 className={styles.pageTitle}>Book Catalog</h1>
+          <p className={styles.pageSub}>
+            Manage <code>Book</code> records: format (Digital_or_Physical), digital URLs, and categories.
+          </p>
+        </div>
+        <button type="button" onClick={openAdd} className={styles.btnPrimary}>
+          <Plus size={16} aria-hidden="true" />
+          <span>Add Book</span>
+        </button>
+      </div>
+
+      <FilterBar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search Book_ID, Title, or Author..."
+        onReset={() => {
+          setSearch('');
+          setCatFilter('All');
+          setFormatFilter('All');
+          setStatusFilter('All');
+          setSortBy('title');
+        }}
+        filters={[
+          {
+            key: 'cat',
+            label: 'Category',
+            value: catFilter,
+            onChange: setCatFilter,
+            options: [
+              { value: 'All', label: 'All Categories' },
+              ...categories.map((c) => ({ value: c.Category_ID, label: c.Category_Name })),
+            ],
+          },
+          {
+            key: 'fmt',
+            label: 'Digital_or_Physical',
+            value: formatFilter,
+            onChange: setFormatFilter,
+            options: [
+              { value: 'All', label: 'All Formats' },
+              { value: 'Digital', label: 'Digital' },
+              { value: 'Physical', label: 'Physical' },
+              { value: 'Both', label: 'Both' },
+            ],
+          },
+          {
+            key: 'status',
+            label: 'Status',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'All', label: 'All Statuses' },
+              { value: 'Active', label: 'Active' },
+              { value: 'Paused', label: 'Paused' },
+              { value: 'Out of Stock', label: 'Out of Stock' },
+            ],
+          },
+          {
+            key: 'sort',
+            label: 'Sort',
+            value: sortBy,
+            onChange: setSortBy,
+            options: [
+              { value: 'title', label: 'Sort: Title' },
+              { value: 'author', label: 'Sort: Author' },
+            ],
+          },
+        ]}
+      />
+
+      <DataTable
+        rowKey={(b) => b.Book_ID}
+        rows={filtered}
+        emptyIcon={BookOpen}
+        emptyTitle="No books match your filters"
+        columns={[
+          {
+            key: 'Title',
+            header: 'Book',
+            render: (b) => (
+              <div>
+                <strong>{b.Title}</strong>
+                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                  {b.Author} · <code>{b.Book_ID}</code>
+                </p>
+              </div>
+            ),
+          },
+          {
+            key: 'Digital_or_Physical',
+            header: 'Format',
+            render: (b) => <StatusBadge label={b.Digital_or_Physical} />,
+          },
+          {
+            key: 'Category_IDs',
+            header: 'Categories',
+            render: (b) => getCategoryNames(b.Category_IDs),
+          },
+          {
+            key: 'Status',
+            header: 'Listing Status',
+            render: (b) => <StatusBadge label={getListingStatus(b.Book_ID)} />,
+          },
+        ]}
+        renderActions={(b) => (
+          <>
+            <button
+              type="button"
+              onClick={() => openEdit(b)}
+              className={`${styles.btnSecondary} ${styles.btnSm}`}
+            >
+              <Pencil size={13} aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(b)}
+              className={`${styles.btnDanger} ${styles.btnSm}`}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+              <span>Delete</span>
+            </button>
+          </>
+        )}
+      />
+
+      <FormDrawer
+        open={drawerOpen}
+        title={editingBook ? `Edit ${editingBook.Title}` : 'Add New Book'}
+        onClose={() => setDrawerOpen(false)}
+        footer={
+          <>
+            <button type="button" onClick={() => setDrawerOpen(false)} className={styles.btnSecondary}>
+              Cancel
+            </button>
+            <button type="button" onClick={handleSave} className={styles.btnPrimary}>
+              {editingBook ? 'Save Book' : 'Create Book'}
+            </button>
+          </>
+        }
+      >
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Title *</span>
+          <input
+            type="text"
+            value={form.Title}
+            onChange={(e) => setForm({ ...form, Title: e.target.value })}
+            className={styles.fieldControl}
+          />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Author *</span>
+          <input
+            type="text"
+            value={form.Author}
+            onChange={(e) => setForm({ ...form, Author: e.target.value })}
+            className={styles.fieldControl}
+          />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Description</span>
+          <textarea
+            rows={3}
+            value={form.Description}
+            onChange={(e) => setForm({ ...form, Description: e.target.value })}
+            className={styles.fieldControl}
+          />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Digital_or_Physical</span>
+          <select
+            value={form.Digital_or_Physical}
+            onChange={(e) => setForm({ ...form, Digital_or_Physical: e.target.value })}
+            className={styles.fieldControl}
+          >
+            <option value="Digital">Digital</option>
+            <option value="Physical">Physical</option>
+            <option value="Both">Both</option>
+          </select>
+        </label>
+        {(form.Digital_or_Physical === 'Digital' || form.Digital_or_Physical === 'Both') && (
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Digital URL *</span>
+            <input
+              type="url"
+              placeholder="https://reader.area.library/books/..."
+              value={form.URL}
+              onChange={(e) => setForm({ ...form, URL: e.target.value })}
+              className={styles.fieldControl}
+            />
+          </label>
+        )}
+        <div className={styles.field}>
+          <span className={styles.fieldLabel}>Book_Category (Multi-select)</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+            {categories.map((cat) => {
+              const checked = form.Category_IDs.includes(cat.Category_ID);
+              return (
+                <button
+                  key={cat.Category_ID}
+                  type="button"
+                  aria-pressed={checked}
+                  onClick={() => toggleCat(cat.Category_ID)}
+                  className={checked ? `${styles.btnPrimary} ${styles.btnSm}` : `${styles.btnSecondary} ${styles.btnSm}`}
+                >
+                  {cat.Category_Name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {formError && <p className={styles.fieldError} role="alert">{formError}</p>}
+      </FormDrawer>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Book?"
+        message={`Remove "${deleteTarget?.Title}" and its branch listing? This cannot be undone.`}
+        confirmLabel="Delete Book"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          await onDeleteBook(deleteTarget.Book_ID);
+          setDeleteTarget(null);
+        }}
+      />
+    </div>
+  );
+}
+
+/* 4. Listings (Listed_Book) */
+export function ListingsSection({ listings, books, onUpdateListing, onBulkAction }) {
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({
+    Price: 20,
+    Quantity: 1,
+    Status: 'Active',
+    Rent_Capability: true,
+    Rent_Price_Per_Week: 4,
+  });
+
+  const enriched = listings.map((l) => ({
+    ...l,
+    Book_Title: books.find((b) => b.Book_ID === l.Book_ID)?.Title || l.Book_ID,
+  }));
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const openEdit = (row) => {
+    setEditing(row);
+    setForm({
+      Price: row.Price,
+      Quantity: row.Quantity,
+      Status: row.Status,
+      Rent_Capability: Boolean(row.Rent_Capability),
+      Rent_Price_Per_Week: row.Rent_Price_Per_Week,
+    });
+  };
+
+  return (
+    <div className={styles.pageStack}>
+      <div className={styles.sectionTop}>
+        <div>
+          <h1 className={styles.pageTitle}>Listings (Listed_Book)</h1>
+          <p className={styles.pageSub}>
+            Set sale price, stock quantity, rental capability, and weekly lending rates.
+          </p>
+        </div>
+
+        {selectedIds.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+            <button
+              type="button"
+              onClick={async () => {
+                await onBulkAction(selectedIds, 'activate');
+                setSelectedIds([]);
+              }}
+              className={`${styles.btnSecondary} ${styles.btnSm}`}
+            >
+              Activate ({selectedIds.length})
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await onBulkAction(selectedIds, 'pause');
+                setSelectedIds([]);
+              }}
+              className={`${styles.btnSecondary} ${styles.btnSm}`}
+            >
+              Pause ({selectedIds.length})
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await onBulkAction(selectedIds, 'restock');
+                setSelectedIds([]);
+              }}
+              className={`${styles.btnPrimary} ${styles.btnSm}`}
+            >
+              +3 Restock ({selectedIds.length})
+            </button>
+          </div>
+        )}
+      </div>
+
+      <DataTable
+        rowKey={(r) => r.Listing_ID}
+        rows={enriched}
+        columns={[
+          {
+            key: 'select',
+            header: 'Pick',
+            render: (r) => (
+              <input
+                type="checkbox"
+                aria-label={`Select ${r.Listing_ID}`}
+                checked={selectedIds.includes(r.Listing_ID)}
+                onChange={() => toggleSelect(r.Listing_ID)}
+              />
+            ),
+          },
+          {
+            key: 'Listing_ID',
+            header: 'Listing_ID',
+            render: (r) => (
+              <div>
+                <strong>{r.Book_Title}</strong>
+                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <code>{r.Listing_ID}</code>
+                </p>
+              </div>
+            ),
+          },
+          { key: 'Price', header: 'Price', render: (r) => `$${Number(r.Price).toFixed(2)}` },
+          {
+            key: 'Quantity',
+            header: 'Quantity',
+            render: (r) =>
+              r.Quantity === 0 ? (
+                <StatusBadge label="Out of Stock" tone="danger" />
+              ) : (
+                <span>{r.Quantity}</span>
+              ),
+          },
+          {
+            key: 'Rent_Capability',
+            header: 'Rent',
+            render: (r) =>
+              r.Rent_Capability ? `$${r.Rent_Price_Per_Week}/wk` : 'Sale only',
+          },
+          {
+            key: 'Status',
+            header: 'Status',
+            render: (r) => <StatusBadge label={r.Status} />,
+          },
+        ]}
+        renderActions={(r) => (
+          <button
+            type="button"
+            onClick={() => openEdit(r)}
+            className={`${styles.btnSecondary} ${styles.btnSm}`}
+          >
+            <Pencil size={13} aria-hidden="true" />
+            <span>Edit Listing</span>
+          </button>
+        )}
+      />
+
+      <FormDrawer
+        open={Boolean(editing)}
+        title={`Edit ${editing?.Listing_ID}`}
+        onClose={() => setEditing(null)}
+        footer={
+          <>
+            <button type="button" onClick={() => setEditing(null)} className={styles.btnSecondary}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await onUpdateListing(editing.Listing_ID, {
+                  Price: Number(form.Price),
+                  Quantity: Number(form.Quantity),
+                  Status: form.Status,
+                  Rent_Capability: form.Rent_Capability,
+                  Rent_Price_Per_Week: Number(form.Rent_Price_Per_Week),
+                });
+                setEditing(null);
+              }}
+              className={styles.btnPrimary}
+            >
+              Save Listing
+            </button>
+          </>
+        }
+      >
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Price ($)</span>
+          <input
+            type="number"
+            min="0"
+            step="0.5"
+            value={form.Price}
+            onChange={(e) => setForm({ ...form, Price: e.target.value })}
+            className={styles.fieldControl}
+          />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Quantity</span>
+          <input
+            type="number"
+            min="0"
+            value={form.Quantity}
+            onChange={(e) => setForm({ ...form, Quantity: e.target.value })}
+            className={styles.fieldControl}
+          />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Status</span>
+          <select
+            value={form.Status}
+            onChange={(e) => setForm({ ...form, Status: e.target.value })}
+            className={styles.fieldControl}
+          >
+            <option value="Active">Active</option>
+            <option value="Paused">Paused</option>
+            <option value="Out of Stock">Out of Stock</option>
+          </select>
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minHeight: '44px' }}>
+          <input
+            type="checkbox"
+            checked={form.Rent_Capability}
+            onChange={(e) => setForm({ ...form, Rent_Capability: e.target.checked })}
+          />
+          <span>Rent_Capability enabled</span>
+        </label>
+        {form.Rent_Capability && (
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Rent_Price_Per_Week ($)</span>
+            <input
+              type="number"
+              min="1"
+              step="0.5"
+              value={form.Rent_Price_Per_Week}
+              onChange={(e) => setForm({ ...form, Rent_Price_Per_Week: e.target.value })}
+              className={styles.fieldControl}
+            />
+          </label>
+        )}
+      </FormDrawer>
+    </div>
+  );
+}
+
+/* 5. Categories (Book_Category) */
+export function BookCategoriesSection({ categories, books, onSaveCategory, onDeleteCategory }) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [form, setForm] = useState({ Category_Name: '', Description: '' });
+
+  const withCounts = categories.map((c) => ({
+    ...c,
+    bookCount: books.filter((b) => (b.Category_IDs || []).includes(c.Category_ID)).length,
+  }));
+
+  return (
+    <div className={styles.pageStack}>
+      <div className={styles.sectionTop}>
+        <div>
+          <h1 className={styles.pageTitle}>Book Categories (Book_Category)</h1>
+          <p className={styles.pageSub}>Organize catalog genres and view linked title counts.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(null);
+            setForm({ Category_Name: '', Description: '' });
+            setDrawerOpen(true);
+          }}
+          className={styles.btnPrimary}
+        >
+          <Plus size={16} aria-hidden="true" />
+          <span>New Category</span>
+        </button>
+      </div>
+
+      <DataTable
+        rowKey={(c) => c.Category_ID}
+        rows={withCounts}
+        emptyIcon={Tags}
+        columns={[
+          { key: 'Category_Name', header: 'Category_Name', render: (c) => <strong>{c.Category_Name}</strong> },
+          { key: 'Description', header: 'Description' },
+          { key: 'bookCount', header: 'Books', render: (c) => <StatusBadge label={`${c.bookCount} books`} tone="info" /> },
+        ]}
+        renderActions={(c) => (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(c);
+                setForm({ Category_Name: c.Category_Name, Description: c.Description });
+                setDrawerOpen(true);
+              }}
+              className={`${styles.btnSecondary} ${styles.btnSm}`}
+            >
+              <Pencil size={13} aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(c)}
+              className={`${styles.btnDanger} ${styles.btnSm}`}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+              <span>Delete</span>
+            </button>
+          </>
+        )}
+      />
+
+      <FormDrawer
+        open={drawerOpen}
+        title={editing ? 'Edit Book Category' : 'Create Book Category'}
+        onClose={() => setDrawerOpen(false)}
+        footer={
+          <>
+            <button type="button" onClick={() => setDrawerOpen(false)} className={styles.btnSecondary}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!form.Category_Name.trim()) return;
+                await onSaveCategory(form, editing?.Category_ID || null);
+                setDrawerOpen(false);
+              }}
+              className={styles.btnPrimary}
+            >
+              Save Category
+            </button>
+          </>
+        }
+      >
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Category_Name *</span>
+          <input
+            type="text"
+            value={form.Category_Name}
+            onChange={(e) => setForm({ ...form, Category_Name: e.target.value })}
+            className={styles.fieldControl}
+          />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Description</span>
+          <textarea
+            rows={3}
+            value={form.Description}
+            onChange={(e) => setForm({ ...form, Description: e.target.value })}
+            className={styles.fieldControl}
+          />
+        </label>
+      </FormDrawer>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Category?"
+        message={`Remove "${deleteTarget?.Category_Name}"? Books in this category will remain in the catalog.`}
+        confirmLabel="Delete Category"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          await onDeleteCategory(deleteTarget.Category_ID);
+          setDeleteTarget(null);
+        }}
+      />
+    </div>
+  );
+}
+
+/* 6. Digital Access */
+export function DigitalAccessSection({ books, listings, onUpdateAccess }) {
+  const digitalBooks = books.filter(
+    (b) => b.Digital_or_Physical === 'Digital' || b.Digital_or_Physical === 'Both'
+  );
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ URL: '', Digital_Access_Status: 'Active' });
+
+  const enriched = digitalBooks.map((b) => ({
+    ...b,
+    Digital_Access_Status:
+      listings.find((l) => l.Book_ID === b.Book_ID)?.Digital_Access_Status || 'Active',
+  }));
+
+  return (
+    <div className={styles.pageStack}>
+      <div>
+        <h1 className={styles.pageTitle}>Digital Access</h1>
+        <p className={styles.pageSub}>
+          Manage hosted digital reader URLs and member streaming permissions.
+        </p>
+      </div>
+
+      <DataTable
+        rowKey={(b) => b.Book_ID}
+        rows={enriched}
+        emptyIcon={Globe}
+        columns={[
+          { key: 'Title', header: 'Book', render: (b) => <strong>{b.Title}</strong> },
+          {
+            key: 'URL',
+            header: 'Reader URL',
+            render: (b) => (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', wordBreak: 'break-all' }}>
+                <code>{b.URL || 'Not configured'}</code>
+                {b.URL && <ExternalLink size={12} aria-hidden="true" />}
+              </span>
+            ),
+          },
+          {
+            key: 'Digital_Access_Status',
+            header: 'Access Status',
+            render: (b) => <StatusBadge label={b.Digital_Access_Status} />,
+          },
+        ]}
+        renderActions={(b) => (
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(b);
+              setForm({
+                URL: b.URL || '',
+                Digital_Access_Status: b.Digital_Access_Status || 'Active',
+              });
+            }}
+            className={`${styles.btnSecondary} ${styles.btnSm}`}
+          >
+            <Pencil size={13} aria-hidden="true" />
+            <span>Configure</span>
+          </button>
+        )}
+      />
+
+      <FormDrawer
+        open={Boolean(editing)}
+        title={`Digital Access · ${editing?.Title}`}
+        onClose={() => setEditing(null)}
+        footer={
+          <>
+            <button type="button" onClick={() => setEditing(null)} className={styles.btnSecondary}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await onUpdateAccess(editing.Book_ID, form);
+                setEditing(null);
+              }}
+              className={styles.btnPrimary}
+            >
+              Save Access
+            </button>
+          </>
+        }
+      >
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Digital URL</span>
+          <input
+            type="url"
+            value={form.URL}
+            onChange={(e) => setForm({ ...form, URL: e.target.value })}
+            className={styles.fieldControl}
+          />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Access Status</span>
+          <select
+            value={form.Digital_Access_Status}
+            onChange={(e) => setForm({ ...form, Digital_Access_Status: e.target.value })}
+            className={styles.fieldControl}
+          >
+            <option value="Active">Active</option>
+            <option value="Paused">Paused</option>
+            <option value="Revoked">Revoked</option>
+          </select>
+        </label>
+      </FormDrawer>
+    </div>
+  );
+}

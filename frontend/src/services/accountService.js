@@ -1,14 +1,18 @@
 import { BOOKS } from '../data/catalog';
+import {
+  ADMIN_ENV_EMAILS,
+  isAdminRole,
+  normalizeRole,
+  ROLES,
+} from '../config/roles';
 import { hashPassword, verifyPasswordHash } from '../utils/crypto';
 
 const ACCOUNTS_KEY = 'area_accounts_db_v1';
 const SESSION_KEY = 'area_auth_session_v1';
-export const SYSTEM_ADMIN_EMAIL = 'admin@yourdomain.com';
-export const PUBLIC_SIGNUP_ROLES = [
-  'client',
-  'library_administrator',
-  'hobby_space_administrator',
-];
+export const SYSTEM_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.SYSTEM_ADMIN];
+export const LIBRARY_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.LIBRARY_ADMIN];
+export const HUB_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.HUB_ADMIN];
+export const PUBLIC_SIGNUP_ROLES = [ROLES.CLIENT, ROLES.PROVIDER];
 
 /**
  * @typedef {'Confirmed' | 'Pending' | 'Cancelled'} BookingStatus
@@ -436,6 +440,83 @@ export function seedSystemAdmin(db) {
     };
     mutated = true;
   }
+  // Idempotent seed for env-configured Library Admin and Hub Admin accounts
+  if (!db[LIBRARY_ADMIN_EMAIL]) {
+    const { salt, hash } = hashPassword('library123');
+    db[LIBRARY_ADMIN_EMAIL] = {
+      account: {
+        id: 'usr-libadmin-01',
+        name: 'Hannah Okafor',
+        email: LIBRARY_ADMIN_EMAIL,
+        phone: '(555) 284-2210',
+        avatarColor: 'sage',
+        avatarUrl: '',
+        role: ROLES.LIBRARY_ADMIN,
+        userType: ROLES.LIBRARY_ADMIN,
+        assignedLibraryId: 'lib-oakwood',
+        emailVerified: true,
+        readerCard: {
+          memberId: 'AREA-LIB-0001',
+          joinDate: 'January 15, 2025',
+          status: 'Active',
+          tier: 'Library Administrator',
+          homeBranch: 'Central Oakwood Library',
+          borrowLimit: 12,
+        },
+        preferences: {
+          bookingReminders: true,
+          dueDateAlerts: true,
+          newArrivals: true,
+          hobbyEvents: false,
+        },
+      },
+      passwordSalt: salt,
+      passwordHash: hash,
+      bookings: [],
+      orders: [],
+      wishlist: [],
+    };
+    mutated = true;
+  }
+
+  if (!db[HUB_ADMIN_EMAIL]) {
+    const { salt, hash } = hashPassword('hub123');
+    db[HUB_ADMIN_EMAIL] = {
+      account: {
+        id: 'usr-hubadmin-01',
+        name: 'Leila Mansour',
+        email: HUB_ADMIN_EMAIL,
+        phone: '(555) 284-3390',
+        avatarColor: 'amber',
+        avatarUrl: '',
+        role: ROLES.HUB_ADMIN,
+        userType: ROLES.HUB_ADMIN,
+        assignedHubIds: ['hub-willow', 'hub-riverside'],
+        emailVerified: true,
+        readerCard: {
+          memberId: 'AREA-HUB-0001',
+          joinDate: 'February 1, 2025',
+          status: 'Active',
+          tier: 'Hub Administrator',
+          homeBranch: 'Willow Stitch & Watercolor Atelier',
+          borrowLimit: 10,
+        },
+        preferences: {
+          bookingReminders: true,
+          dueDateAlerts: false,
+          newArrivals: false,
+          hobbyEvents: true,
+        },
+      },
+      passwordSalt: salt,
+      passwordHash: hash,
+      bookings: [],
+      orders: [],
+      wishlist: [],
+    };
+    mutated = true;
+  }
+
   return mutated;
 }
 
@@ -577,8 +658,12 @@ export const accountService = {
         throw new Error('Incorrect password. For the demo account, use "reader123".');
       }
     } else {
-      if (key === SYSTEM_ADMIN_EMAIL) {
-        throw new Error('System Administrator account is not initialized.');
+      if (
+        key === SYSTEM_ADMIN_EMAIL ||
+        key === LIBRARY_ADMIN_EMAIL ||
+        key === HUB_ADMIN_EMAIL
+      ) {
+        throw new Error('Administrator account credentials could not be verified.');
       }
       // Create a welcoming seeded profile for any new reader email signing in directly
       const seed = createDemoAccountData();
@@ -608,19 +693,20 @@ export const accountService = {
     return record.account;
   },
 
-  async signUp({ name, email, password, userType = 'client' }) {
+  async signUp({ name, email, password, userType = ROLES.CLIENT }) {
     await delay(280);
     const key = email.trim().toLowerCase();
     if (
       key === SYSTEM_ADMIN_EMAIL ||
-      userType === 'system_admin' ||
-      userType === 'system_administrator'
+      key === LIBRARY_ADMIN_EMAIL ||
+      key === HUB_ADMIN_EMAIL ||
+      isAdminRole(userType)
     ) {
       throw new Error(
-        'System Administrator accounts cannot be created through public registration.'
+        'Administrator accounts can only be provisioned by a System Administrator.'
       );
     }
-    const safeRole = PUBLIC_SIGNUP_ROLES.includes(userType) ? userType : 'client';
+    const safeRole = PUBLIC_SIGNUP_ROLES.includes(userType) ? userType : ROLES.CLIENT;
     const db = loadDatabase();
 
     if (db[key]) {
@@ -967,7 +1053,14 @@ export const accountService = {
       ...record.account,
       name: updates.name?.trim() || record.account.name,
       phone: updates.phone !== undefined ? updates.phone.trim() : record.account.phone,
-      userType: updates.userType || record.account.userType,
+      role: updates.role || updates.userType || record.account.role || record.account.userType,
+      userType: updates.userType || updates.role || record.account.userType,
+      ...(updates.assignedLibraryId !== undefined
+        ? { assignedLibraryId: updates.assignedLibraryId }
+        : {}),
+      ...(updates.assignedHubIds !== undefined
+        ? { assignedHubIds: updates.assignedHubIds }
+        : {}),
       readerCard: {
         ...record.account.readerCard,
         status: updates.status || record.account.readerCard.status,
@@ -983,6 +1076,54 @@ export const accountService = {
     db[key] = { ...record, account: updatedAccount };
     saveDatabase(db);
     return updatedAccount;
+  },
+
+  async adminProvisionAccount(
+    actorEmail,
+    {
+      name,
+      email,
+      phone = '',
+      password = 'AreaUser!2026',
+      userType = ROLES.CLIENT,
+      assignedLibraryId = '',
+      assignedHubIds = [],
+    }
+  ) {
+    await delay(180);
+    this.requireSystemAdmin(actorEmail);
+    const key = email.trim().toLowerCase();
+    const db = loadDatabase();
+    if (db[key]) {
+      throw new Error('An account with this email already exists.');
+    }
+    const canonicalRole = normalizeRole(userType);
+    const { salt, hash } = hashPassword(password);
+    const record = buildFreshAccountRecord({
+      name,
+      email,
+      password: '',
+      userType: canonicalRole,
+    });
+    delete record.password;
+    record.passwordSalt = salt;
+    record.passwordHash = hash;
+    record.account.role = canonicalRole;
+    record.account.userType = canonicalRole;
+    record.account.phone = phone.trim();
+    if (canonicalRole === ROLES.LIBRARY_ADMIN) {
+      record.account.assignedLibraryId = assignedLibraryId || 'lib-oakwood';
+      record.account.readerCard.tier = 'Library Administrator';
+    } else if (canonicalRole === ROLES.HUB_ADMIN) {
+      record.account.assignedHubIds =
+        assignedHubIds.length > 0 ? assignedHubIds : ['hub-willow'];
+      record.account.readerCard.tier = 'Hub Administrator';
+    } else if (canonicalRole === ROLES.PROVIDER) {
+      record.account.readerCard.tier = 'Book Provider';
+    }
+    db[key] = record;
+    saveDatabase(db);
+    return record.account;
   },
 
   async adminDeleteUser(actorEmail, targetEmail) {

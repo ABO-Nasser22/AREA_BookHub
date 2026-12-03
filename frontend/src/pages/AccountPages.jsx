@@ -24,6 +24,11 @@ import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { useHobby } from '../context/HobbyContext';
 import { Link, useRouter } from '../context/RouterContext';
+import {
+  canRoleAccessPath,
+  getDashboardPathForRole,
+  normalizeRole,
+} from '../config/roles';
 import secondaryStyles from './SecondaryPages.module.css';
 import styles from './AccountPages.module.css';
 
@@ -94,11 +99,15 @@ export function AccountAuthPage({ initialMode = 'signin' }) {
 
   useEffect(() => {
     if (authReady && isAuthenticated) {
-      const isAdmin = (user?.role || user?.userType) === 'system_admin';
-      const target = isAdmin && !redirectParam ? '/admin' : redirectTarget;
+      const role = normalizeRole(user);
+      const fallback = getDashboardPathForRole(role);
+      const target =
+        redirectParam && canRoleAccessPath(role, redirectTarget)
+          ? redirectTarget
+          : fallback;
       navigate(target, { replace: true });
     }
-  }, [authReady, isAuthenticated, user?.role, user?.userType, redirectParam, redirectTarget, navigate]);
+  }, [authReady, isAuthenticated, user, redirectParam, redirectTarget, navigate]);
 
   const handleSwitchMode = (nextMode) => {
     setMode(nextMode);
@@ -122,8 +131,12 @@ export function AccountAuthPage({ initialMode = 'signin' }) {
         }
         onSwitchMode={handleSwitchMode}
         onSuccess={(account) => {
-          const isAdmin = (account?.role || account?.userType) === 'system_admin';
-          const target = isAdmin && !redirectParam ? '/admin' : redirectTarget;
+          const role = normalizeRole(account);
+          const fallback = getDashboardPathForRole(role);
+          const target =
+            redirectParam && canRoleAccessPath(role, redirectTarget)
+              ? redirectTarget
+              : fallback;
           navigate(target, { replace: true });
         }}
       />

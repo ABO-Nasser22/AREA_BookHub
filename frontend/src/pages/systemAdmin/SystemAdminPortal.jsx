@@ -16,7 +16,8 @@ import {
   UserCog,
   Users,
 } from 'lucide-react';
-import DashboardShell from '../../components/systemAdmin/DashboardShell';
+import AdminLayout from '../../components/admin/AdminLayout';
+import { Skeleton } from '../../components/admin/AdminPrimitives';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
@@ -86,8 +87,8 @@ export default function SystemAdminPortal() {
 
   if (!data) {
     return (
-      <div style={{ padding: '4rem 2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        Loading Platform Oversight...
+      <div style={{ padding: '2rem', maxWidth: '80rem', margin: '0 auto' }}>
+        <Skeleton count={4} />
       </div>
     );
   }
@@ -129,17 +130,19 @@ export default function SystemAdminPortal() {
 
   const handleCreateUser = async (form) => {
     try {
-      await accountService.signUp({
+      await accountService.adminProvisionAccount(user.email, {
         name: form.name,
         email: form.email,
-        password: 'ReaderTemp!2026',
+        phone: form.phone,
         userType: form.userType,
+        assignedLibraryId: form.assignedLibraryId,
+        assignedHubIds: form.assignedHubId ? [form.assignedHubId] : [],
       });
       systemAdminService.logActivity(
         user.email,
         user.name,
-        'Created account',
-        form.name
+        'Provisioned account',
+        `${form.name} (${form.userType})`
       );
       notify(`Added ${form.name}`);
       loadAll();
@@ -147,6 +150,22 @@ export default function SystemAdminPortal() {
     } catch (err) {
       notify(err.message || 'Could not create user.', 'error');
       return false;
+    }
+  };
+
+  const handleUpdateAssignment = async (targetEmail, updates) => {
+    try {
+      await accountService.adminUpdateUser(user.email, targetEmail, updates);
+      systemAdminService.logActivity(
+        user.email,
+        user.name,
+        'Updated venue assignment',
+        targetEmail
+      );
+      notify(`Updated assignment for ${targetEmail}`);
+      loadAll();
+    } catch (err) {
+      notify(err.message || 'Could not update assignment.', 'error');
     }
   };
 
@@ -310,10 +329,15 @@ export default function SystemAdminPortal() {
     }
   };
 
+  const activeNav = navItems.find((n) => n.id === activeSection) || navItems[0];
+
   return (
-    <DashboardShell
+    <AdminLayout
+      roleBadge="System Admin"
       roleTitle="System Administrator"
-      contextBadge="Platform Oversight"
+      scopeLabel="Platform Oversight"
+      pageTitle={activeNav?.label || 'Dashboard'}
+      breadcrumb={`System Admin / ${activeNav?.label || 'Dashboard'}`}
       navItems={navItems}
       activeSection={activeSection}
       onSelectSection={handleSelectSection}
@@ -322,6 +346,8 @@ export default function SystemAdminPortal() {
       searchPlaceholder="Search users, libraries, hubs..."
       notifications={data.oversight.notifications}
       onMarkAllRead={handleMarkAllRead}
+      onSelectProfile={() => handleSelectSection('notifications')}
+      onSelectSettings={() => handleSelectSection('policies')}
     >
       {activeSection === 'dashboard' && (
         <DashboardOverviewSection data={data} onNavigate={handleSelectSection} />
@@ -329,8 +355,10 @@ export default function SystemAdminPortal() {
       {activeSection === 'users' && (
         <UsersManagementSection
           users={data.users}
+          orgs={data.oversight.orgs}
           search={search}
           onCreateUser={handleCreateUser}
+          onUpdateAssignment={handleUpdateAssignment}
           onToggleStatus={handleToggleUserStatus}
           onDeleteUser={handleDeleteUser}
         />
@@ -420,6 +448,6 @@ export default function SystemAdminPortal() {
           onSaveProfile={handleSaveProfile}
         />
       )}
-    </DashboardShell>
+    </AdminLayout>
   );
 }

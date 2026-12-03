@@ -4,7 +4,9 @@ import LibraryPage from './components/LibraryPage';
 import MobileBottomNav from './components/MobileBottomNav';
 import Navbar from './components/Navbar';
 import ToastContainer from './components/ToastContainer';
-import { ProtectedSystemAdminRoute } from './components/systemAdmin/DashboardShell';
+import RoleGuard from './components/admin/RoleGuard';
+import { Skeleton } from './components/admin/AdminPrimitives';
+import { ROLES } from './config/roles';
 import { HobbySkeletonGrid } from './components/hobby/HobbySkeleton';
 import { AreaProvider } from './context/AreaContext';
 import { AuthProvider } from './context/AuthContext';
@@ -39,6 +41,16 @@ const ClubDetailPage = lazy(() => import('./pages/hobby/ClubDetailPage'));
 const TablesSuppliesPage = lazy(() => import('./pages/hobby/TablesSuppliesPage'));
 const ShowcasePage = lazy(() => import('./pages/hobby/ShowcasePage'));
 const SystemAdminPortal = lazy(() => import('./pages/systemAdmin/SystemAdminPortal'));
+const LibraryAdminPortal = lazy(() => import('./pages/libraryAdmin/LibraryAdminPortal'));
+const HubAdminPortal = lazy(() => import('./pages/hubAdmin/HubAdminPortal'));
+
+function AdminRouteFallback() {
+  return (
+    <div style={{ padding: '2rem', maxWidth: '80rem', margin: '0 auto' }}>
+      <Skeleton count={4} />
+    </div>
+  );
+}
 
 function HobbyRouteFallback() {
   return (
@@ -65,12 +77,34 @@ function AppRoutes() {
 
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return (
-      <ProtectedSystemAdminRoute>
-        <Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center' }}>Loading System Administrator...</div>}>
+      <RoleGuard allowedRole={ROLES.SYSTEM_ADMIN}>
+        <Suspense fallback={<AdminRouteFallback />}>
           <SystemAdminPortal />
         </Suspense>
         <ToastContainer />
-      </ProtectedSystemAdminRoute>
+      </RoleGuard>
+    );
+  }
+
+  if (pathname === '/library-admin' || pathname.startsWith('/library-admin/')) {
+    return (
+      <RoleGuard allowedRole={ROLES.LIBRARY_ADMIN}>
+        <Suspense fallback={<AdminRouteFallback />}>
+          <LibraryAdminPortal />
+        </Suspense>
+        <ToastContainer />
+      </RoleGuard>
+    );
+  }
+
+  if (pathname === '/hub-admin' || pathname.startsWith('/hub-admin/')) {
+    return (
+      <RoleGuard allowedRole={ROLES.HUB_ADMIN}>
+        <Suspense fallback={<AdminRouteFallback />}>
+          <HubAdminPortal />
+        </Suspense>
+        <ToastContainer />
+      </RoleGuard>
     );
   }
 

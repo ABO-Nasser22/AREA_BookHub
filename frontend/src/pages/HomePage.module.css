@@ -86,7 +86,7 @@
   font-weight: 600;
   line-height: 0.95;
   letter-spacing: -0.02em;
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
 }
 
 .heroSubtitle {
@@ -357,7 +357,7 @@
 
 .pillarBrown {
   background: linear-gradient(135deg, #D9B99A 0%, #795640 100%);
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
 }
 
 .pillarSage {

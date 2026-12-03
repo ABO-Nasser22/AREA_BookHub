@@ -156,7 +156,7 @@
   font-size: 1.9rem;
   font-weight: 600;
   line-height: 1.15;
-  color: var(--area-bg-soft);
+  color: var(--area-text-inverse);
 }
 
 @media (min-width: 768px) {

@@ -560,7 +560,7 @@
 .fontBtnActive {
   background: var(--area-brown-dark);
   border-color: var(--area-brown-dark);
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
 }
 
 .readerBody {

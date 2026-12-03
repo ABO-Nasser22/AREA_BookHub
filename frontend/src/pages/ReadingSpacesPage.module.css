@@ -62,7 +62,7 @@
 .cardBanner {
   border-radius: 16px;
   padding: 18px 20px;
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
   display: flex;
   flex-direction: column;
   justify-content: space-between;

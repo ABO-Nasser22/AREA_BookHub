@@ -1,10 +1,50 @@
 .stackLg {
+  --adm-bg: var(--bg);
+  --adm-fg: var(--text);
+  --adm-card: var(--surface);
+  --adm-popover: var(--surface);
+  --adm-primary: var(--primary);
+  --adm-primary-fg: var(--primary-text);
+  --adm-secondary: var(--surface-2);
+  --adm-muted: var(--surface-2);
+  --adm-muted-fg: var(--text-muted);
+  --adm-border: var(--border);
+  --adm-input: var(--border);
+  --adm-ring: var(--focus);
+  --adm-amber: var(--area-amber);
+  --adm-amber-fg: var(--area-brown-dark);
+  --adm-sage: var(--area-status-confirmed-bg);
+  --adm-sage-fg: var(--area-status-confirmed-text);
+  --adm-danger: var(--danger);
+  --adm-font-sans: var(--font-sans);
+  --adm-font-serif: var(--font-display);
+
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
 }
 
 .stackMd {
+  --adm-bg: var(--bg);
+  --adm-fg: var(--text);
+  --adm-card: var(--surface);
+  --adm-popover: var(--surface);
+  --adm-primary: var(--primary);
+  --adm-primary-fg: var(--primary-text);
+  --adm-secondary: var(--surface-2);
+  --adm-muted: var(--surface-2);
+  --adm-muted-fg: var(--text-muted);
+  --adm-border: var(--border);
+  --adm-input: var(--border);
+  --adm-ring: var(--focus);
+  --adm-amber: var(--area-amber);
+  --adm-amber-fg: var(--area-brown-dark);
+  --adm-sage: var(--area-status-confirmed-bg);
+  --adm-sage-fg: var(--area-status-confirmed-text);
+  --adm-danger: var(--danger);
+  --adm-font-sans: var(--font-sans);
+  --adm-font-serif: var(--font-display);
+
   display: flex;
   flex-direction: column;
   gap: 1.25rem;

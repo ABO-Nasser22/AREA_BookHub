@@ -221,28 +221,6 @@
   color: var(--adm-primary-fg);
 }
 
-.sidebarFooter {
-  border-top: 1px solid var(--adm-sidebar-border);
-  padding: 0.625rem;
-}
-
-.storefrontBtn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: 0.75rem;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--adm-muted-fg);
-  text-decoration: none;
-}
-
-.storefrontBtn:hover {
-  background: var(--adm-sidebar-accent);
-  color: var(--adm-fg);
-}
-
 .mainCol {
   display: flex;
   min-width: 0;

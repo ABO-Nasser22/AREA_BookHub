@@ -298,8 +298,10 @@ export function DashboardOverviewSection({ data, onNavigate }) {
 
 export function UsersManagementSection({
   users,
+  orgs = [],
   search,
   onCreateUser,
+  onUpdateAssignment,
   onToggleStatus,
   onDeleteUser,
 }) {
@@ -307,11 +309,15 @@ export function UsersManagementSection({
   const [statusFilter, setStatusFilter] = useState('all');
   const [showAdd, setShowAdd] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
+  const libraries = orgs.filter((o) => o.kind === 'Library');
+  const hubs = orgs.filter((o) => o.kind === 'Hobby Hub');
   const [form, setForm] = useState({
     name: '',
     email: '',
     phone: '',
     userType: 'client',
+    assignedLibraryId: libraries[0]?.id || 'lib-oakwood',
+    assignedHubId: hubs[0]?.id || 'hub-willow',
   });
 
   const filtered = users.filter((u) => {
@@ -332,9 +338,16 @@ export function UsersManagementSection({
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    const ok = await onCreateUser(form);
+      const ok = await onCreateUser(form);
     if (ok) {
-      setForm({ name: '', email: '', phone: '', userType: 'client' });
+      setForm({
+        name: '',
+        email: '',
+        phone: '',
+        userType: 'client',
+        assignedLibraryId: libraries[0]?.id || 'lib-oakwood',
+        assignedHubId: hubs[0]?.id || 'hub-willow',
+      });
       setShowAdd(false);
     }
   };
@@ -393,9 +406,38 @@ export function UsersManagementSection({
             className={styles.select}
           >
             <option value="client">Client</option>
-            <option value="library_administrator">Library Administrator</option>
-            <option value="hobby_space_administrator">Hobby Space Administrator</option>
+            <option value="provider">Provider (Book Seller)</option>
+            <option value="library_admin">Library Admin</option>
+            <option value="hub_admin">Hub Admin</option>
           </select>
+          {form.userType === 'library_admin' && (
+            <select
+              aria-label="Assigned Library"
+              value={form.assignedLibraryId}
+              onChange={(e) => setForm({ ...form, assignedLibraryId: e.target.value })}
+              className={styles.select}
+            >
+              {libraries.map((lib) => (
+                <option key={lib.id} value={lib.id}>
+                  Library: {lib.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {form.userType === 'hub_admin' && (
+            <select
+              aria-label="Assigned Hub"
+              value={form.assignedHubId}
+              onChange={(e) => setForm({ ...form, assignedHubId: e.target.value })}
+              className={styles.select}
+            >
+              {hubs.map((hub) => (
+                <option key={hub.id} value={hub.id}>
+                  Hub: {hub.name}
+                </option>
+              ))}
+            </select>
+          )}
           <button type="submit" className={styles.primaryBtn} style={{ justifyContent: 'center' }}>
             Save User
           </button>
@@ -410,9 +452,10 @@ export function UsersManagementSection({
         >
           <option value="all">All Roles</option>
           <option value="client">Client</option>
-          <option value="library_administrator">Library Administrator</option>
-          <option value="hobby_space_administrator">Hobby Space Administrator</option>
-          <option value="system_admin">System Administrator</option>
+          <option value="provider">Provider</option>
+          <option value="library_admin">Library Admin</option>
+          <option value="hub_admin">Hub Admin</option>
+          <option value="system_admin">System Admin</option>
         </select>
 
         <select
@@ -530,6 +573,30 @@ export function UsersManagementSection({
               <p>
                 <strong>Home Branch:</strong> {selectedUser.readerCard?.homeBranch}
               </p>
+              {selectedUser.assignedLibraryId && onUpdateAssignment && (
+                <label style={{ display: 'grid', gap: '0.25rem', marginTop: '0.25rem' }}>
+                  <strong>Assigned Library</strong>
+                  <select
+                    value={selectedUser.assignedLibraryId}
+                    onChange={(e) => {
+                      onUpdateAssignment(selectedUser.email, {
+                        assignedLibraryId: e.target.value,
+                      });
+                      setSelectedUser((prev) => ({
+                        ...prev,
+                        assignedLibraryId: e.target.value,
+                      }));
+                    }}
+                    className={styles.select}
+                  >
+                    {libraries.map((lib) => (
+                      <option key={lib.id} value={lib.id}>
+                        {lib.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <p>
                 <strong>Activity:</strong> {selectedUser.bookingsCount} bookings ·{' '}
                 {selectedUser.ordersCount} orders
@@ -550,15 +617,15 @@ export function RolesPermissionsSection({ users, onReassignRole }) {
     'system_admin:Verifications': true,
     'system_admin:Complaints': true,
     'system_admin:Policies': true,
-    'library_administrator:Catalog & Books': true,
-    'library_administrator:Borrowings': true,
-    'hobby_space_administrator:Hobby Rooms': true,
+    'library_admin:Catalog & Books': true,
+    'library_admin:Borrowings': true,
+    'hub_admin:Hobby Rooms': true,
     'client:Catalog & Books': true,
   });
 
   const nonAdmins = users.filter((u) => (u.role || u.userType) !== 'system_admin');
   const [targetEmail, setTargetEmail] = useState(nonAdmins[0]?.email || '');
-  const [nextRole, setNextRole] = useState('library_administrator');
+  const [nextRole, setNextRole] = useState('library_admin');
 
   const modules = [
     'Catalog & Books',
@@ -570,8 +637,8 @@ export function RolesPermissionsSection({ users, onReassignRole }) {
   ];
   const roleCols = [
     'system_admin',
-    'library_administrator',
-    'hobby_space_administrator',
+    'library_admin',
+    'hub_admin',
     'client',
   ];
 
@@ -645,8 +712,9 @@ export function RolesPermissionsSection({ users, onReassignRole }) {
               className={styles.select}
             >
               <option value="client">client</option>
-              <option value="library_administrator">library_administrator</option>
-              <option value="hobby_space_administrator">hobby_space_administrator</option>
+              <option value="provider">provider</option>
+              <option value="library_admin">library_admin</option>
+              <option value="hub_admin">hub_admin</option>
             </select>
             <button
               type="button"

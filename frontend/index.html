@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AREA — Read · Learn · Grow</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('area_theme_v1');
+          var theme = t === 'dark' ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.style.colorScheme = theme;
+        } catch (e) {}
+      })();
+    </script>
     <meta
       name="description"
       content="Between the pages and beyond the shelves. A cozy space for books, quiet reading hubs, and neighborhood hobby studios."

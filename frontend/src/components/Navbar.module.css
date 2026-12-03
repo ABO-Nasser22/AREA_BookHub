@@ -8,7 +8,7 @@
 
 .headerTransparent {
   background: transparent;
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
   border-bottom: 1px solid transparent;
 }
 
@@ -120,12 +120,12 @@
 
 .navLinkLight:hover {
   background: rgba(252, 249, 244, 0.16);
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
 }
 
 .navLinkLightActive {
   background: rgba(252, 249, 244, 0.22);
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
   font-weight: 600;
 }
 
@@ -159,7 +159,7 @@
 .iconBtnLight {
   background: rgba(252, 249, 244, 0.14);
   border-color: rgba(252, 249, 244, 0.34);
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
 }
 
 .iconBtnLight:hover {
@@ -225,7 +225,7 @@
 .accountBtnLight {
   background: rgba(252, 249, 244, 0.14);
   border-color: rgba(252, 249, 244, 0.34);
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
 }
 
 .accountBtnLight:hover {
@@ -336,7 +336,7 @@
   height: 44px;
   border-radius: 999px;
   background: var(--area-gradient-amber);
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
   font-size: 0.9375rem;
   font-weight: 600;
   text-decoration: none;

@@ -18,10 +18,10 @@
   height: 38px;
   padding: 0 14px;
   border-radius: 999px;
-  border: 1px solid rgba(252, 249, 244, 0.28);
-  background: rgba(20, 12, 7, 0.72);
+  border: 1px solid rgba(252, 249, 244, 0.34);
+  background: rgba(20, 12, 7, 0.78);
   backdrop-filter: blur(8px);
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;

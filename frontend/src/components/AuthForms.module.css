@@ -3,7 +3,7 @@
   font-family: var(--font-display);
   font-size: 1.32rem;
   font-weight: 600;
-  color: var(--area-bg-soft);
+  color: var(--area-text-inverse);
 }
 
 .fieldGroup {
@@ -25,16 +25,23 @@
   width: 100%;
   padding: 0.56rem 0.82rem;
   border-radius: 0.5rem;
-  border: 1px solid rgba(217, 185, 154, 0.22);
-  background: rgba(12, 8, 5, 0.66);
-  color: var(--area-bg-white);
+  border: 1px solid rgba(217, 185, 154, 0.28);
+  background: rgba(12, 8, 5, 0.72);
+  color: var(--area-text-inverse);
   font-size: 0.9rem;
   outline: none;
   transition: border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
 }
 
 .input::placeholder {
-  color: rgba(217, 185, 154, 0.45);
+  color: rgba(233, 220, 203, 0.65);
+}
+
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--area-text-inverse);
+  -webkit-box-shadow: 0 0 0 1000px #140c07 inset;
 }
 
 .input:hover {
@@ -70,9 +77,9 @@
   gap: 0.5rem;
   padding: 0.56rem 0.82rem;
   border-radius: 0.5rem;
-  border: 1px solid rgba(217, 185, 154, 0.22);
-  background: rgba(12, 8, 5, 0.66);
-  color: var(--area-bg-white);
+  border: 1px solid rgba(217, 185, 154, 0.28);
+  background: rgba(12, 8, 5, 0.72);
+  color: var(--area-text-inverse);
   font-size: 0.9rem;
   text-align: left;
   cursor: pointer;
@@ -92,7 +99,7 @@
 }
 
 .selectPlaceholder {
-  color: rgba(217, 185, 154, 0.45);
+  color: rgba(233, 220, 203, 0.65);
 }
 
 .selectChevron {
@@ -130,7 +137,7 @@
   padding: 0.5rem 0.65rem;
   border-radius: 0.4rem;
   font-size: 0.86rem;
-  color: var(--area-bg-soft);
+  color: var(--area-text-inverse);
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -290,7 +297,7 @@
   line-height: 1.4;
   border: 1px solid rgba(233, 161, 75, 0.32);
   background: rgba(213, 133, 31, 0.14);
-  color: var(--area-bg-soft);
+  color: var(--area-text-inverse);
 }
 
 .errorNotice {
@@ -311,7 +318,7 @@
   border-radius: 0.5rem;
   border: 1px solid rgba(142, 197, 255, 0.28);
   background: rgba(16, 12, 10, 0.86);
-  color: var(--area-bg-soft);
+  color: var(--area-text-inverse);
   font-size: 0.79rem;
   line-height: 1.45;
   animation: formReveal 200ms ease-out;
@@ -340,7 +347,7 @@
 
 .forgotCloseBtn:hover {
   background: rgba(142, 197, 255, 0.16);
-  color: var(--area-bg-white);
+  color: var(--area-text-inverse);
 }
 
 /* Prevent iOS Safari auto-zoom on input focus without changing desktop sizing */

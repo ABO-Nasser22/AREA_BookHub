@@ -1,0 +1,542 @@
+const HUB_STORAGE_KEY = 'area_hub_admin_db_v1';
+const delay = (ms = 140) => new Promise((r) => setTimeout(r, ms));
+
+function offsetDate(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function timeRangesOverlap(aStart, aEnd, bStart, bEnd) {
+  return aStart < bEnd && bStart < aEnd;
+}
+
+function createInitialHubDb() {
+  const today = offsetDate(0);
+  const tomorrow = offsetDate(1);
+  const day2 = offsetDate(2);
+  const day3 = offsetDate(3);
+
+  return {
+    hubs: {
+      'hub-willow': {
+        Hub_ID: 'hub-willow',
+        Hub_Name: 'Willow Stitch & Watercolor Atelier',
+        Phone: '(555) 284-3390',
+        Opening_Hours: '9:00 AM – 8:00 PM',
+        Location: '52 Maple Court, Oakwood',
+        Hub_Type: 'Hobby_Hub',
+        Price_per_Hour: 15,
+        Capacity: 18,
+      },
+      'hub-riverside': {
+        Hub_ID: 'hub-riverside',
+        Hub_Name: 'Riverside Mezzanine Reading Hub',
+        Phone: '(555) 391-8840',
+        Opening_Hours: '9:00 AM – 10:00 PM',
+        Location: '88 Canal Walk, Riverside',
+        Hub_Type: 'Reading_Space_Hub',
+        Price_per_Hour: 9,
+        Capacity: 24,
+      },
+    },
+    rooms: [
+      { Room_ID: 'rm-1', Hub_ID: 'hub-willow', Name: 'North Window Easel Studio', Capacity: 8, Price_per_hour: 16 },
+      { Room_ID: 'rm-2', Hub_ID: 'hub-willow', Name: 'Oak Stitch & Yarn Table', Capacity: 6, Price_per_hour: 12 },
+      { Room_ID: 'rm-3', Hub_ID: 'hub-willow', Name: 'Ceramics & Wash Sink Nook', Capacity: 4, Price_per_hour: 18 },
+      { Room_ID: 'rm-4', Hub_ID: 'hub-riverside', Name: 'Mezzanine Quiet Bay', Capacity: 12, Price_per_hour: 9 },
+    ],
+    equipmentCatalog: [
+      { Equipment_ID: 'EQ-01', Name: 'Tabletop Beechwood Easel' },
+      { Equipment_ID: 'EQ-02', Name: 'Mineral Watercolor Palette Set' },
+      { Equipment_ID: 'EQ-03', Name: 'Bamboo Embroidery Hoop Kit' },
+      { Equipment_ID: 'EQ-04', Name: 'Ergonomic Crochet Hook Roll' },
+      { Equipment_ID: 'EQ-05', Name: 'Brass Reading Task Lamp' },
+    ],
+    availableEquipment: [
+      { Available_Equipment_ID: 'AE-101', Hub_ID: 'hub-willow', Equipment_ID: 'EQ-01', Name: 'Tabletop Beechwood Easel', Quantity: 6, Price_per_hour: 3 },
+      { Available_Equipment_ID: 'AE-102', Hub_ID: 'hub-willow', Equipment_ID: 'EQ-02', Name: 'Mineral Watercolor Palette Set', Quantity: 8, Price_per_hour: 4 },
+      { Available_Equipment_ID: 'AE-103', Hub_ID: 'hub-willow', Equipment_ID: 'EQ-03', Name: 'Bamboo Embroidery Hoop Kit', Quantity: 5, Price_per_hour: 2 },
+      { Available_Equipment_ID: 'AE-104', Hub_ID: 'hub-willow', Equipment_ID: 'EQ-04', Name: 'Ergonomic Crochet Hook Roll', Quantity: 4, Price_per_hour: 2 },
+      { Available_Equipment_ID: 'AE-201', Hub_ID: 'hub-riverside', Equipment_ID: 'EQ-05', Name: 'Brass Reading Task Lamp', Quantity: 10, Price_per_hour: 1 },
+    ],
+    hobbyCategories: [
+      { Category_ID: 'hc-1', Name: 'Painting & Watercolor', Description: 'Botanical washes, gouache, and plein-air studies.', attachedHubIds: ['hub-willow'] },
+      { Category_ID: 'hc-2', Name: 'Crochet & Yarn', Description: 'Granny squares, cotton throws, and beginner circles.', attachedHubIds: ['hub-willow'] },
+      { Category_ID: 'hc-3', Name: 'Drawing & Sketching', Description: 'Graphite, ink linework, and architectural sketches.', attachedHubIds: ['hub-willow'] },
+      { Category_ID: 'hc-4', Name: 'Coloring & Paper Craft', Description: 'Relaxed coloring tables and card folding.', attachedHubIds: [] },
+      { Category_ID: 'hc-5', Name: 'Embroidery & Mending', Description: 'Sashiko darning and heirloom linen stitching.', attachedHubIds: ['hub-willow'] },
+    ],
+    listedBookings: [
+      {
+        Listing_ID: 'LB-301',
+        Hub_ID: 'hub-willow',
+        Room_ID: 'rm-1',
+        Type: 'Art Studio Nook',
+        Date: today,
+        Start_Time: '10:00',
+        End_Time: '12:00',
+        Available_Places: 4,
+        Capacity: 8,
+        Price: 16,
+        Status: 'Open',
+      },
+      {
+        Listing_ID: 'LB-302',
+        Hub_ID: 'hub-willow',
+        Room_ID: 'rm-2',
+        Type: 'Craft Table',
+        Date: tomorrow,
+        Start_Time: '14:00',
+        End_Time: '16:00',
+        Available_Places: 6,
+        Capacity: 6,
+        Price: 12,
+        Status: 'Open',
+      },
+      {
+        Listing_ID: 'LB-303',
+        Hub_ID: 'hub-willow',
+        Room_ID: 'rm-3',
+        Type: 'Group Table',
+        Date: day2,
+        Start_Time: '16:00',
+        End_Time: '18:00',
+        Available_Places: 4,
+        Capacity: 4,
+        Price: 18,
+        Status: 'Open',
+      },
+      {
+        Listing_ID: 'LB-401',
+        Hub_ID: 'hub-riverside',
+        Room_ID: 'rm-4',
+        Type: 'Quiet Desk',
+        Date: today,
+        Start_Time: '11:00',
+        End_Time: '13:00',
+        Available_Places: 8,
+        Capacity: 12,
+        Price: 9,
+        Status: 'Open',
+      },
+    ],
+    bookings: [
+      {
+        Booking_ID: 'BK-901',
+        Listing_ID: 'LB-301',
+        Hub_ID: 'hub-willow',
+        Room_ID: 'rm-1',
+        Room_Name: 'North Window Easel Studio',
+        Client_Name: 'Clara Vance',
+        Client_Email: 'clara@area.library',
+        Date: today,
+        Start_Time: '10:00',
+        End_Time: '12:00',
+        Total_Price: 46,
+        Booking_Type: 'Hobby_Booking',
+        Status: 'Confirmed',
+        Equipment_Items: [
+          { Equipment_ID: 'EQ-01', Name: 'Tabletop Beechwood Easel', Booked_Quantity: 2, Price_per_hour: 3 },
+          { Equipment_ID: 'EQ-02', Name: 'Mineral Watercolor Palette Set', Booked_Quantity: 2, Price_per_hour: 4 },
+        ],
+      },
+      {
+        Booking_ID: 'BK-902',
+        Listing_ID: 'LB-301',
+        Hub_ID: 'hub-willow',
+        Room_ID: 'rm-1',
+        Room_Name: 'North Window Easel Studio',
+        Client_Name: 'Tomasz Kowalski',
+        Client_Email: 'tomasz@area.library',
+        Date: today,
+        Start_Time: '10:00',
+        End_Time: '12:00',
+        Total_Price: 38,
+        Booking_Type: 'Hobby_Booking',
+        Status: 'Pending',
+        Equipment_Items: [
+          { Equipment_ID: 'EQ-01', Name: 'Tabletop Beechwood Easel', Booked_Quantity: 1, Price_per_hour: 3 },
+        ],
+      },
+      {
+        Booking_ID: 'BK-903',
+        Listing_ID: 'LB-302',
+        Hub_ID: 'hub-willow',
+        Room_ID: 'rm-2',
+        Room_Name: 'Oak Stitch & Yarn Table',
+        Client_Name: 'Marta Lindqvist',
+        Client_Email: 'marta@area.library',
+        Date: tomorrow,
+        Start_Time: '14:00',
+        End_Time: '16:00',
+        Total_Price: 28,
+        Booking_Type: 'Hobby_Booking',
+        Status: 'Confirmed',
+        Equipment_Items: [
+          { Equipment_ID: 'EQ-03', Name: 'Bamboo Embroidery Hoop Kit', Booked_Quantity: 2, Price_per_hour: 2 },
+        ],
+      },
+      {
+        Booking_ID: 'BK-904',
+        Listing_ID: 'LB-303',
+        Hub_ID: 'hub-willow',
+        Room_ID: 'rm-3',
+        Room_Name: 'Ceramics & Wash Sink Nook',
+        Client_Name: 'Elena Rostova',
+        Client_Email: 'elena@area.library',
+        Date: day3,
+        Start_Time: '11:00',
+        End_Time: '13:00',
+        Total_Price: 36,
+        Booking_Type: 'Hobby_Booking',
+        Status: 'Pending',
+        Equipment_Items: [],
+      },
+      {
+        Booking_ID: 'BK-905',
+        Listing_ID: 'LB-401',
+        Hub_ID: 'hub-riverside',
+        Room_ID: 'rm-4',
+        Room_Name: 'Mezzanine Quiet Bay',
+        Client_Name: 'Dr. Nadia Farid',
+        Client_Email: 'nadia@area.library',
+        Date: today,
+        Start_Time: '11:00',
+        End_Time: '13:00',
+        Total_Price: 20,
+        Booking_Type: 'Normal_Booking',
+        Status: 'Confirmed',
+        Equipment_Items: [
+          { Equipment_ID: 'EQ-05', Name: 'Brass Reading Task Lamp', Booked_Quantity: 1, Price_per_hour: 1 },
+        ],
+      },
+    ],
+    notifications: [
+      {
+        id: 'hub-n1',
+        title: 'Booking Conflict Check Ready',
+        detail: 'BK-902 overlaps BK-901 in North Window Easel Studio today 10:00–12:00.',
+        time: '10m ago',
+        read: false,
+      },
+      {
+        id: 'hub-n2',
+        title: 'New Hobby Booking Request',
+        detail: 'Elena Rostova requested Ceramics & Wash Sink Nook.',
+        time: '1h ago',
+        read: false,
+      },
+    ],
+  };
+}
+
+function loadDb() {
+  try {
+    const raw = localStorage.getItem(HUB_STORAGE_KEY);
+    if (!raw) {
+      const seed = createInitialHubDb();
+      localStorage.setItem(HUB_STORAGE_KEY, JSON.stringify(seed));
+      return seed;
+    }
+    return JSON.parse(raw);
+  } catch {
+    return createInitialHubDb();
+  }
+}
+
+function saveDb(db) {
+  try {
+    localStorage.setItem(HUB_STORAGE_KEY, JSON.stringify(db));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export const hubAdminService = {
+  async loadDashboard(assignedHubIds = ['hub-willow', 'hub-riverside'], activeHubId = null, { simulateError = false } = {}) {
+    await delay(180);
+    if (simulateError) {
+      throw new Error('Could not reach Hub management service.');
+    }
+    const db = loadDb();
+    const allowedIds = Array.isArray(assignedHubIds) && assignedHubIds.length > 0
+      ? assignedHubIds
+      : ['hub-willow'];
+    const assignedHubs = allowedIds
+      .map((id) => db.hubs[id])
+      .filter(Boolean);
+    const fallbackHubs = assignedHubs.length > 0 ? assignedHubs : Object.values(db.hubs);
+    const hub =
+      fallbackHubs.find((h) => h.Hub_ID === activeHubId) || fallbackHubs[0];
+
+    const hubRooms = db.rooms.filter((r) => r.Hub_ID === hub.Hub_ID);
+    const hubEquipment = db.availableEquipment.filter((e) => e.Hub_ID === hub.Hub_ID);
+    const hubSlots = db.listedBookings.filter((s) => s.Hub_ID === hub.Hub_ID);
+    const hubBookings = db.bookings.filter((b) => b.Hub_ID === hub.Hub_ID);
+
+    const occupancyTrend = [
+      { name: 'Mon', bookings: 6, revenue: 185 },
+      { name: 'Tue', bookings: 8, revenue: 240 },
+      { name: 'Wed', bookings: 7, revenue: 210 },
+      { name: 'Thu', bookings: 11, revenue: 340 },
+      { name: 'Fri', bookings: 13, revenue: 410 },
+      { name: 'Sat', bookings: hubBookings.length + 10, revenue: 480 },
+    ];
+
+    return {
+      hub,
+      assignedHubs: fallbackHubs,
+      rooms: hubRooms,
+      equipmentCatalog: db.equipmentCatalog,
+      availableEquipment: hubEquipment,
+      hobbyCategories: db.hobbyCategories,
+      listedBookings: hubSlots,
+      bookings: hubBookings,
+      notifications: db.notifications || [],
+      occupancyTrend,
+    };
+  },
+
+  async updateHubProfile(hubId, updates) {
+    await delay(140);
+    const db = loadDb();
+    if (!db.hubs[hubId]) throw new Error('Hub not found.');
+    db.hubs[hubId] = {
+      ...db.hubs[hubId],
+      Hub_Name: String(updates.Hub_Name || '').trim(),
+      Phone: String(updates.Phone || '').trim(),
+      Opening_Hours: String(updates.Opening_Hours || '').trim(),
+      Location: String(updates.Location || '').trim(),
+      Price_per_Hour: Number(updates.Price_per_Hour ?? db.hubs[hubId].Price_per_Hour),
+      Capacity: Number(updates.Capacity ?? db.hubs[hubId].Capacity),
+    };
+    saveDb(db);
+    return db.hubs[hubId];
+  },
+
+  async saveRoom(hubId, payload, existingRoomId = null) {
+    await delay(130);
+    const db = loadDb();
+    if (existingRoomId) {
+      db.rooms = db.rooms.map((r) =>
+        r.Room_ID === existingRoomId
+          ? {
+              ...r,
+              Name: payload.Name.trim(),
+              Capacity: Number(payload.Capacity),
+              Price_per_hour: Number(payload.Price_per_hour),
+            }
+          : r
+      );
+    } else {
+      db.rooms = [
+        ...db.rooms,
+        {
+          Room_ID: `rm-${Date.now()}`,
+          Hub_ID: hubId,
+          Name: payload.Name.trim(),
+          Capacity: Number(payload.Capacity),
+          Price_per_hour: Number(payload.Price_per_hour),
+        },
+      ];
+    }
+    saveDb(db);
+    return db.rooms;
+  },
+
+  async deleteRoom(roomId) {
+    await delay(120);
+    const db = loadDb();
+    db.rooms = db.rooms.filter((r) => r.Room_ID !== roomId);
+    saveDb(db);
+    return db.rooms;
+  },
+
+  async toggleCategoryAttach(hubId, categoryId) {
+    await delay(110);
+    const db = loadDb();
+    db.hobbyCategories = db.hobbyCategories.map((c) => {
+      if (c.Category_ID !== categoryId) return c;
+      const attached = (c.attachedHubIds || []).includes(hubId);
+      return {
+        ...c,
+        attachedHubIds: attached
+          ? c.attachedHubIds.filter((id) => id !== hubId)
+          : [...(c.attachedHubIds || []), hubId],
+      };
+    });
+    saveDb(db);
+    return db.hobbyCategories;
+  },
+
+  async createHobbyCategory(hubId, { Name, Description }) {
+    await delay(130);
+    const db = loadDb();
+    const newCat = {
+      Category_ID: `hc-${Date.now()}`,
+      Name: Name.trim(),
+      Description: Description.trim(),
+      attachedHubIds: [hubId],
+    };
+    db.hobbyCategories = [...db.hobbyCategories, newCat];
+    saveDb(db);
+    return newCat;
+  },
+
+  getBookedEquipmentCount(db, hubId, equipmentId) {
+    return db.bookings
+      .filter((b) => b.Hub_ID === hubId && b.Status === 'Confirmed')
+      .flatMap((b) => b.Equipment_Items || [])
+      .filter((ei) => ei.Equipment_ID === equipmentId)
+      .reduce((sum, ei) => sum + Number(ei.Booked_Quantity || 0), 0);
+  },
+
+  async saveAvailableEquipment(hubId, payload, existingAvailId = null) {
+    await delay(130);
+    const db = loadDb();
+    const bookedQty = this.getBookedEquipmentCount(db, hubId, payload.Equipment_ID);
+    const nextQty = Number(payload.Quantity);
+    if (nextQty < bookedQty) {
+      throw new Error(
+        `Cannot set quantity to ${nextQty}: ${bookedQty} unit(s) are currently reserved by confirmed bookings.`
+      );
+    }
+
+    const eqItem = db.equipmentCatalog.find((e) => e.Equipment_ID === payload.Equipment_ID);
+    if (existingAvailId) {
+      db.availableEquipment = db.availableEquipment.map((ae) =>
+        ae.Available_Equipment_ID === existingAvailId
+          ? {
+              ...ae,
+              Quantity: nextQty,
+              Price_per_hour: Number(payload.Price_per_hour),
+            }
+          : ae
+      );
+    } else {
+      const duplicate = db.availableEquipment.find(
+        (ae) => ae.Hub_ID === hubId && ae.Equipment_ID === payload.Equipment_ID
+      );
+      if (duplicate) {
+        throw new Error(`${eqItem?.Name || 'Equipment'} is already in this hub's inventory.`);
+      }
+      db.availableEquipment = [
+        ...db.availableEquipment,
+        {
+          Available_Equipment_ID: `AE-${Math.floor(300 + Math.random() * 699)}`,
+          Hub_ID: hubId,
+          Equipment_ID: payload.Equipment_ID,
+          Name: eqItem?.Name || 'Studio Equipment',
+          Quantity: nextQty,
+          Price_per_hour: Number(payload.Price_per_hour),
+        },
+      ];
+    }
+    saveDb(db);
+    return db.availableEquipment;
+  },
+
+  async saveListedBooking(hubId, payload, existingId = null) {
+    await delay(130);
+    const db = loadDb();
+    if (existingId) {
+      db.listedBookings = db.listedBookings.map((s) =>
+        s.Listing_ID === existingId ? { ...s, ...payload } : s
+      );
+    } else {
+      db.listedBookings = [
+        {
+          Listing_ID: `LB-${Math.floor(400 + Math.random() * 599)}`,
+          Hub_ID: hubId,
+          ...payload,
+        },
+        ...db.listedBookings,
+      ];
+    }
+    saveDb(db);
+    return db.listedBookings;
+  },
+
+  async bulkCreateRecurringSlots(hubId, { Room_ID, Type, startDate, daysCount, Start_Time, End_Time, Capacity, Price }) {
+    await delay(160);
+    const db = loadDb();
+    const base = new Date(`${startDate}T12:00:00`);
+    const created = [];
+    for (let i = 0; i < daysCount; i += 1) {
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
+      created.push({
+        Listing_ID: `LB-${Date.now().toString().slice(-4)}-${i}`,
+        Hub_ID: hubId,
+        Room_ID,
+        Type,
+        Date: d.toISOString().slice(0, 10),
+        Start_Time,
+        End_Time,
+        Available_Places: Number(Capacity),
+        Capacity: Number(Capacity),
+        Price: Number(Price),
+        Status: 'Open',
+      });
+    }
+    db.listedBookings = [...created, ...db.listedBookings];
+    saveDb(db);
+    return created;
+  },
+
+  async toggleSlotStatus(listingId) {
+    await delay(110);
+    const db = loadDb();
+    db.listedBookings = db.listedBookings.map((s) =>
+      s.Listing_ID === listingId
+        ? { ...s, Status: s.Status === 'Open' ? 'Closed' : 'Open' }
+        : s
+    );
+    saveDb(db);
+    return db.listedBookings;
+  },
+
+  checkBookingConflict(db, targetBooking) {
+    const conflict = db.bookings.find(
+      (b) =>
+        b.Booking_ID !== targetBooking.Booking_ID &&
+        b.Hub_ID === targetBooking.Hub_ID &&
+        b.Room_ID === targetBooking.Room_ID &&
+        b.Date === targetBooking.Date &&
+        b.Status === 'Confirmed' &&
+        timeRangesOverlap(b.Start_Time, b.End_Time, targetBooking.Start_Time, targetBooking.End_Time)
+    );
+    if (conflict) {
+      return `Double-booking blocked: ${targetBooking.Room_Name} is already confirmed for ${conflict.Client_Name} (${conflict.Booking_ID}) from ${conflict.Start_Time} to ${conflict.End_Time}.`;
+    }
+    return '';
+  },
+
+  async updateBookingStatus(bookingId, nextStatus) {
+    await delay(140);
+    const db = loadDb();
+    const target = db.bookings.find((b) => b.Booking_ID === bookingId);
+    if (!target) throw new Error('Booking not found.');
+
+    if (nextStatus === 'Confirmed') {
+      const conflictMsg = this.checkBookingConflict(db, target);
+      if (conflictMsg) {
+        throw new Error(conflictMsg);
+      }
+    }
+
+    db.bookings = db.bookings.map((b) =>
+      b.Booking_ID === bookingId ? { ...b, Status: nextStatus } : b
+    );
+    saveDb(db);
+    return db.bookings;
+  },
+
+  markAllNotificationsRead() {
+    const db = loadDb();
+    db.notifications = (db.notifications || []).map((n) => ({ ...n, read: true }));
+    saveDb(db);
+    return db.notifications;
+  },
+};

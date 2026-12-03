@@ -3,15 +3,12 @@ import { Check, ChevronDown } from 'lucide-react';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from '../context/RouterContext';
+import { PUBLIC_SIGNUP_USER_TYPES } from '../config/roles';
 import styles from './AuthForms.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const USER_TYPES = [
-  { value: 'client', label: 'Client' },
-  { value: 'library_administrator', label: 'Library Administrator' },
-  { value: 'hobby_space_administrator', label: 'Hobby Space Administrator' },
-];
+const USER_TYPES = PUBLIC_SIGNUP_USER_TYPES;
 
 /**
  * Registration ("Request a reader's card") form featuring the required
@@ -108,7 +105,7 @@ export default function SignUpForm({ onSwitchToSignIn }) {
       const target =
         rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
           ? rawRedirect
-          : '/account';
+          : '/';
       navigate(target);
     } catch (err) {
       setStatusMessage(

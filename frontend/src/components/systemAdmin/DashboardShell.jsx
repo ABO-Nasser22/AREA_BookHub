@@ -8,14 +8,13 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  Store,
   Sun,
   X,
 } from 'lucide-react';
 import areaLogo from '../../assets/area-logo.jpg';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
-import { Link, useRouter } from '../../context/RouterContext';
+import { useRouter } from '../../context/RouterContext';
 import styles from './DashboardShell.module.css';
 
 function resolveBadgeTone(label) {
@@ -319,17 +318,6 @@ export default function DashboardShell({
         )}
 
         {renderNav(collapsed)}
-
-        <div className={styles.sidebarFooter}>
-          <Link
-            to="/"
-            className={styles.storefrontBtn}
-            style={collapsed ? { justifyContent: 'center', padding: '0.5rem' } : undefined}
-          >
-            <Store size={16} style={{ flexShrink: 0 }} />
-            {!collapsed && <span>Client Storefront</span>}
-          </Link>
-        </div>
       </aside>
 
       {mobileOpen && (
@@ -354,12 +342,6 @@ export default function DashboardShell({
               </button>
             </div>
             {renderNav(false)}
-            <div className={styles.sidebarFooter}>
-              <Link to="/" className={styles.storefrontBtn}>
-                <Store size={16} />
-                <span>Client Storefront</span>
-              </Link>
-            </div>
           </aside>
         </div>
       )}
@@ -533,30 +515,6 @@ export default function DashboardShell({
                   >
                     <CircleUserRound size={14} />
                     <span>Profile &amp; Notifications</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      navigate('/');
-                    }}
-                    style={{
-                      display: 'flex',
-                      width: '100%',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      borderRadius: '0.5rem',
-                      border: 'none',
-                      background: 'transparent',
-                      color: 'var(--adm-fg)',
-                      padding: '0.5rem 0.625rem',
-                      fontSize: '0.75rem',
-                      fontWeight: 500,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Store size={14} />
-                    <span>Client Storefront</span>
                   </button>
                   <button
                     type="button"

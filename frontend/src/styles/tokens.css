@@ -1,4 +1,6 @@
 :root {
+  color-scheme: light;
+
   /* Amber shades — primary actions, CTA buttons, highlights, lamp accents */
   --area-amber-dark: #9B5B12;
   --area-amber-hover: #B86C17;
@@ -101,9 +103,29 @@
 
   /* Scene backdrop */
   --area-scene-void: #140c07;
+
+  /* Semantic design tokens mapped to AREA palette (Light theme) */
+  --bg: var(--area-bg-soft);
+  --surface: var(--area-bg-white);
+  --surface-2: var(--area-bg-beige);
+  --text: var(--area-text-primary);
+  --text-muted: var(--area-text-medium);
+  --border: var(--area-border);
+  --primary: var(--area-amber);
+  --primary-hover: var(--area-amber-hover);
+  --primary-text: var(--area-text-inverse);
+  --focus: var(--area-amber);
+  --danger: var(--area-status-danger-text);
+  --danger-bg: var(--area-status-danger-bg);
+  --success: var(--area-status-confirmed-text);
+  --success-bg: var(--area-status-confirmed-bg);
+  --info: var(--area-status-info-text);
+  --info-bg: var(--area-status-info-bg);
 }
 
 :root[data-theme='dark'] {
+  color-scheme: dark;
+
   --area-bg-soft: #140E0B;
   --area-bg: #19110D;
   --area-bg-white: #1E1511;
@@ -112,13 +134,13 @@
 
   --area-text-primary: #FCF9F4;
   --area-text-secondary: #E9DCCB;
-  --area-text-medium: #D9B99A;
-  --area-text-muted: #B8987D;
+  --area-text-medium: #DFC6AF;
+  --area-text-muted: #CBB097;
 
   --area-border: #3B2B21;
   --area-border-soft: #2B1F18;
   --area-border-dark: #543E30;
-  --area-border-accent: #A17A5C;
+  --area-border-accent: #B8987D;
 
   --area-amber-dark: #E9A14B;
   --area-sage-pale: #24331C;
@@ -147,4 +169,22 @@
   --area-shadow-amber: 0 8px 24px -6px rgba(213, 133, 31, 0.35);
   --area-skeleton-base: #2B1F18;
   --area-skeleton-highlight: #3B2B21;
+
+  /* Semantic design tokens mapped to AREA palette (Dark theme) */
+  --bg: var(--area-bg-soft);
+  --surface: var(--area-bg-white);
+  --surface-2: var(--area-bg-beige);
+  --text: var(--area-text-primary);
+  --text-muted: var(--area-text-muted);
+  --border: var(--area-border);
+  --primary: var(--area-amber);
+  --primary-hover: var(--area-amber-light);
+  --primary-text: #1E1511;
+  --focus: var(--area-amber-light);
+  --danger: var(--area-status-danger-text);
+  --danger-bg: var(--area-status-danger-bg);
+  --success: var(--area-status-confirmed-text);
+  --success-bg: var(--area-status-confirmed-bg);
+  --info: var(--area-status-info-text);
+  --info-bg: var(--area-status-info-bg);
 }

@@ -2,6 +2,11 @@ import { useState } from 'react';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from '../context/RouterContext';
+import {
+  canRoleAccessPath,
+  getDashboardPathForRole,
+  normalizeRole,
+} from '../config/roles';
 import styles from './AuthForms.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -52,15 +57,15 @@ export default function SignInForm({ onSwitchToSignUp }) {
     try {
       const account = await signIn({ email: email.trim(), password });
       notify(`Welcome back, ${account.name}`);
+      const role = normalizeRole(account);
+      const defaultTarget = getDashboardPathForRole(role);
       const rawRedirect = searchParams.get('redirect');
-      const isAdmin = (account.role || account.userType) === 'system_admin';
-      const defaultTarget = isAdmin ? '/admin' : '/account';
       const safeRedirect =
         rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
           ? rawRedirect
           : '';
       const target =
-        safeRedirect && (isAdmin || !safeRedirect.startsWith('/admin'))
+        safeRedirect && canRoleAccessPath(role, safeRedirect)
           ? safeRedirect
           : defaultTarget;
       navigate(target);

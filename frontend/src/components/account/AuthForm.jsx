@@ -3,16 +3,16 @@ import { ArrowRight, Eye, EyeOff, KeyRound, Sparkles } from 'lucide-react';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { Link } from '../../context/RouterContext';
+import { PUBLIC_SIGNUP_USER_TYPES } from '../../config/roles';
 import { DEMO_CREDENTIALS } from '../../services/accountService';
 import styles from './AuthForm.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const USER_TYPES = [
-  { value: 'client', label: 'Client (Neighborhood Reader)' },
-  { value: 'library_administrator', label: 'Library Administrator' },
-  { value: 'hobby_space_administrator', label: 'Hobby Space Administrator' },
-];
+const USER_TYPES = PUBLIC_SIGNUP_USER_TYPES.map((t) => ({
+  ...t,
+  label: t.value === 'client' ? 'Client (Neighborhood Reader)' : t.label,
+}));
 
 /**
  * Reusable accessible Sign-In / Sign-Up form for the Account section.
