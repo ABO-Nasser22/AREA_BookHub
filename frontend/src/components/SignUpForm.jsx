@@ -11,7 +11,6 @@ const USER_TYPES = [
   { value: 'client', label: 'Client' },
   { value: 'library_administrator', label: 'Library Administrator' },
   { value: 'hobby_space_administrator', label: 'Hobby Space Administrator' },
-  { value: 'system_administrator', label: 'System Administrator' },
 ];
 
 /**

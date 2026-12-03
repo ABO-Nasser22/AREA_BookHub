@@ -4,6 +4,7 @@ import LibraryPage from './components/LibraryPage';
 import MobileBottomNav from './components/MobileBottomNav';
 import Navbar from './components/Navbar';
 import ToastContainer from './components/ToastContainer';
+import { ProtectedSystemAdminRoute } from './components/systemAdmin/DashboardShell';
 import { HobbySkeletonGrid } from './components/hobby/HobbySkeleton';
 import { AreaProvider } from './context/AreaContext';
 import { AuthProvider } from './context/AuthContext';
@@ -37,6 +38,7 @@ const ClubsPage = lazy(() => import('./pages/hobby/ClubsPage'));
 const ClubDetailPage = lazy(() => import('./pages/hobby/ClubDetailPage'));
 const TablesSuppliesPage = lazy(() => import('./pages/hobby/TablesSuppliesPage'));
 const ShowcasePage = lazy(() => import('./pages/hobby/ShowcasePage'));
+const SystemAdminPortal = lazy(() => import('./pages/systemAdmin/SystemAdminPortal'));
 
 function HobbyRouteFallback() {
   return (
@@ -58,6 +60,17 @@ function AppRoutes() {
         initialLit={false}
         onBack={() => navigate('/')}
       />
+    );
+  }
+
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return (
+      <ProtectedSystemAdminRoute>
+        <Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center' }}>Loading System Administrator...</div>}>
+          <SystemAdminPortal />
+        </Suspense>
+        <ToastContainer />
+      </ProtectedSystemAdminRoute>
     );
   }
 

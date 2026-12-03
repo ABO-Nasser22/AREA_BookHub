@@ -81,7 +81,7 @@ export function ProtectedAccountRoute({ children }) {
  * Sign-in / Sign-up page under /account/sign-in and /account/sign-up.
  */
 export function AccountAuthPage({ initialMode = 'signin' }) {
-  const { authReady, isAuthenticated } = useAuth();
+  const { authReady, isAuthenticated, user } = useAuth();
   const { searchParams, navigate } = useRouter();
   const [mode, setMode] = useState(initialMode);
 
@@ -94,9 +94,11 @@ export function AccountAuthPage({ initialMode = 'signin' }) {
 
   useEffect(() => {
     if (authReady && isAuthenticated) {
-      navigate(redirectTarget, { replace: true });
+      const isAdmin = (user?.role || user?.userType) === 'system_admin';
+      const target = isAdmin && !redirectParam ? '/admin' : redirectTarget;
+      navigate(target, { replace: true });
     }
-  }, [authReady, isAuthenticated, redirectTarget, navigate]);
+  }, [authReady, isAuthenticated, user?.role, user?.userType, redirectParam, redirectTarget, navigate]);
 
   const handleSwitchMode = (nextMode) => {
     setMode(nextMode);
@@ -119,7 +121,11 @@ export function AccountAuthPage({ initialMode = 'signin' }) {
             : ''
         }
         onSwitchMode={handleSwitchMode}
-        onSuccess={() => navigate(redirectTarget, { replace: true })}
+        onSuccess={(account) => {
+          const isAdmin = (account?.role || account?.userType) === 'system_admin';
+          const target = isAdmin && !redirectParam ? '/admin' : redirectTarget;
+          navigate(target, { replace: true });
+        }}
       />
     </div>
   );

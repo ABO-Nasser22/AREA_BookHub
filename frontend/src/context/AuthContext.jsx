@@ -226,7 +226,9 @@ export function AuthProvider({ children }) {
   const changePassword = useCallback(
     async (payload) => {
       if (!user?.email) throw new Error('Not signed in');
-      return accountService.changePassword(user.email, payload);
+      const updated = await accountService.changePassword(user.email, payload);
+      setUser(updated);
+      return updated;
     },
     [user?.email]
   );

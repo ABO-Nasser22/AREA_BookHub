@@ -53,10 +53,16 @@ export default function SignInForm({ onSwitchToSignUp }) {
       const account = await signIn({ email: email.trim(), password });
       notify(`Welcome back, ${account.name}`);
       const rawRedirect = searchParams.get('redirect');
-      const target =
+      const isAdmin = (account.role || account.userType) === 'system_admin';
+      const defaultTarget = isAdmin ? '/admin' : '/account';
+      const safeRedirect =
         rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
           ? rawRedirect
-          : '/account';
+          : '';
+      const target =
+        safeRedirect && (isAdmin || !safeRedirect.startsWith('/admin'))
+          ? safeRedirect
+          : defaultTarget;
       navigate(target);
     } catch (err) {
       setStatusMessage(err.message || 'Sign-in failed. Please try again.');

@@ -1,7 +1,14 @@
 import { BOOKS } from '../data/catalog';
+import { hashPassword, verifyPasswordHash } from '../utils/crypto';
 
 const ACCOUNTS_KEY = 'area_accounts_db_v1';
 const SESSION_KEY = 'area_auth_session_v1';
+export const SYSTEM_ADMIN_EMAIL = 'admin@yourdomain.com';
+export const PUBLIC_SIGNUP_ROLES = [
+  'client',
+  'library_administrator',
+  'hobby_space_administrator',
+];
 
 /**
  * @typedef {'Confirmed' | 'Pending' | 'Cancelled'} BookingStatus
@@ -370,23 +377,89 @@ function createDemoAccountData() {
   };
 }
 
+const SYSTEM_ADMIN_SEED = {
+  email: SYSTEM_ADMIN_EMAIL,
+  name: 'Clara Bennett',
+  role: 'system_admin',
+  salt: 'afe8805bba460b22aaabd8f0c6396058',
+  hash: '1762bf07e19270973555259d70cc328503391e7c60e413a9380aedb5224ecdf8',
+};
+
+export function seedSystemAdmin(db) {
+  let mutated = false;
+  // Remove any legacy/duplicate system_administrator or other system_admin accounts
+  for (const [k, rec] of Object.entries(db)) {
+    const r = rec?.account?.role || rec?.account?.userType;
+    if (
+      k === 'systemadmin@aiche.org' ||
+      r === 'system_administrator' ||
+      (r === 'system_admin' && k !== SYSTEM_ADMIN_EMAIL)
+    ) {
+      delete db[k];
+      mutated = true;
+    }
+  }
+
+  // Idempotent seed: only create if missing; never duplicate on repeated runs
+  if (!db[SYSTEM_ADMIN_EMAIL]) {
+    db[SYSTEM_ADMIN_EMAIL] = {
+      account: {
+        id: 'usr-sysadmin-01',
+        name: SYSTEM_ADMIN_SEED.name,
+        email: SYSTEM_ADMIN_SEED.email,
+        phone: '(555) 201-4400',
+        avatarColor: 'brown',
+        avatarUrl: '',
+        role: SYSTEM_ADMIN_SEED.role,
+        userType: SYSTEM_ADMIN_SEED.role,
+        emailVerified: true,
+        readerCard: {
+          memberId: 'AREA-ADMIN-0001',
+          joinDate: 'January 1, 2025',
+          status: 'Active',
+          tier: 'System Administrator',
+          homeBranch: 'Central Oakwood Library',
+          borrowLimit: 20,
+        },
+        preferences: {
+          bookingReminders: false,
+          dueDateAlerts: false,
+          newArrivals: false,
+          hobbyEvents: false,
+        },
+      },
+      passwordSalt: SYSTEM_ADMIN_SEED.salt,
+      passwordHash: SYSTEM_ADMIN_SEED.hash,
+      bookings: [],
+      orders: [],
+      wishlist: [],
+    };
+    mutated = true;
+  }
+  return mutated;
+}
+
 function loadDatabase() {
   try {
     const raw = localStorage.getItem(ACCOUNTS_KEY);
-    if (!raw) {
-      const demo = createDemoAccountData();
-      const seed = { [demo.account.email.toLowerCase()]: demo };
-      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(seed));
-      return seed;
+    const db = raw ? JSON.parse(raw) : {};
+    let mutated = !raw;
+    if (!db['clara@area.library']) {
+      db['clara@area.library'] = createDemoAccountData();
+      mutated = true;
     }
-    const parsed = JSON.parse(raw);
-    if (!parsed['clara@area.library']) {
-      parsed['clara@area.library'] = createDemoAccountData();
+    if (seedSystemAdmin(db)) {
+      mutated = true;
     }
-    return parsed;
+    if (mutated) {
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(db));
+    }
+    return db;
   } catch {
     const demo = createDemoAccountData();
-    return { [demo.account.email.toLowerCase()]: demo };
+    const seed = { [demo.account.email.toLowerCase()]: demo };
+    seedSystemAdmin(seed);
+    return seed;
   }
 }
 
@@ -493,13 +566,24 @@ export const accountService = {
     let record = db[key];
 
     if (record) {
-      if (record.password && record.password !== password && password !== 'demo') {
+      if (record.account?.readerCard?.status === 'Suspended') {
+        throw new Error('This account has been suspended. Contact a System Administrator.');
+      }
+      if (record.passwordHash) {
+        if (!verifyPasswordHash(password, record.passwordSalt, record.passwordHash)) {
+          throw new Error('Incorrect password. Please check your credentials and try again.');
+        }
+      } else if (record.password && record.password !== password && password !== 'demo') {
         throw new Error('Incorrect password. For the demo account, use "reader123".');
       }
     } else {
+      if (key === SYSTEM_ADMIN_EMAIL) {
+        throw new Error('System Administrator account is not initialized.');
+      }
       // Create a welcoming seeded profile for any new reader email signing in directly
       const seed = createDemoAccountData();
       const friendlyName = formatReadableNameFromEmail(email.trim());
+      const { salt, hash } = hashPassword(password);
       record = {
         ...seed,
         account: {
@@ -512,8 +596,10 @@ export const accountService = {
             memberId: `AREA-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
           },
         },
-        password,
+        passwordSalt: salt,
+        passwordHash: hash,
       };
+      delete record.password;
       db[key] = record;
       saveDatabase(db);
     }
@@ -525,13 +611,33 @@ export const accountService = {
   async signUp({ name, email, password, userType = 'client' }) {
     await delay(280);
     const key = email.trim().toLowerCase();
+    if (
+      key === SYSTEM_ADMIN_EMAIL ||
+      userType === 'system_admin' ||
+      userType === 'system_administrator'
+    ) {
+      throw new Error(
+        'System Administrator accounts cannot be created through public registration.'
+      );
+    }
+    const safeRole = PUBLIC_SIGNUP_ROLES.includes(userType) ? userType : 'client';
     const db = loadDatabase();
 
     if (db[key]) {
       throw new Error('An account with this email already exists. Please sign in instead.');
     }
 
-    const record = buildFreshAccountRecord({ name, email, password, userType });
+    const { salt, hash } = hashPassword(password);
+    const record = buildFreshAccountRecord({
+      name,
+      email,
+      password: '',
+      userType: safeRole,
+    });
+    delete record.password;
+    record.passwordSalt = salt;
+    record.passwordHash = hash;
+
     db[key] = record;
     saveDatabase(db);
     saveSessionEmail(key);
@@ -602,12 +708,32 @@ export const accountService = {
     const record = db[key];
     if (!record) throw new Error('Session expired.');
 
-    if (record.password && record.password !== currentPassword) {
+    if (record.passwordHash) {
+      if (!verifyPasswordHash(currentPassword, record.passwordSalt, record.passwordHash)) {
+        throw new Error('Current password does not match our records.');
+      }
+    } else if (record.password && record.password !== currentPassword) {
       throw new Error('Current password does not match our records.');
     }
-    db[key] = { ...record, password: newPassword };
+
+    if (!newPassword || newPassword.length < 8) {
+      throw new Error('New password must be at least 8 characters long.');
+    }
+
+    const { salt, hash } = hashPassword(newPassword);
+    const nextRecord = {
+      ...record,
+      passwordSalt: salt,
+      passwordHash: hash,
+      account: {
+        ...record.account,
+        mustChangePassword: false,
+      },
+    };
+    delete nextRecord.password;
+    db[key] = nextRecord;
     saveDatabase(db);
-    return true;
+    return nextRecord.account;
   },
 
   async updatePreferences(email, preferences) {
@@ -784,5 +910,145 @@ export const accountService = {
       orders: demo.orders,
       wishlist: demo.wishlist,
     };
+  },
+
+  requireSystemAdmin(actorEmail) {
+    const key = (actorEmail || loadSessionEmail()).trim().toLowerCase();
+    const db = loadDatabase();
+    const actor = db[key];
+    const role = actor?.account?.role || actor?.account?.userType;
+    if (
+      !actor ||
+      role !== 'system_admin' ||
+      actor.account?.readerCard?.status === 'Suspended'
+    ) {
+      throw new Error('Unauthorized: System Administrator privileges required.');
+    }
+    return actor.account;
+  },
+
+  async adminListUsers(actorEmail) {
+    await delay(140);
+    this.requireSystemAdmin(actorEmail);
+    const db = loadDatabase();
+    return Object.values(db).map((record) => ({
+      ...record.account,
+      bookingsCount: (record.bookings || []).length,
+      ordersCount: (record.orders || []).length,
+      wishlistCount: (record.wishlist || []).length,
+    }));
+  },
+
+  async adminUpdateUser(actorEmail, targetEmail, updates) {
+    await delay(160);
+    this.requireSystemAdmin(actorEmail);
+    const key = targetEmail.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Target user account not found.');
+
+    const currentRole = record.account.role || record.account.userType;
+    if (
+      currentRole === 'system_admin' &&
+      ((updates.userType && updates.userType !== 'system_admin') ||
+        updates.status === 'Suspended')
+    ) {
+      const activeAdmins = Object.values(db).filter(
+        (r) =>
+          (r.account?.role || r.account?.userType) === 'system_admin' &&
+          r.account?.readerCard?.status !== 'Suspended'
+      );
+      if (activeAdmins.length <= 1) {
+        throw new Error('Cannot demote or suspend the only active System Administrator.');
+      }
+    }
+
+    const updatedAccount = {
+      ...record.account,
+      name: updates.name?.trim() || record.account.name,
+      phone: updates.phone !== undefined ? updates.phone.trim() : record.account.phone,
+      userType: updates.userType || record.account.userType,
+      readerCard: {
+        ...record.account.readerCard,
+        status: updates.status || record.account.readerCard.status,
+        tier: updates.tier || record.account.readerCard.tier,
+        homeBranch: updates.homeBranch || record.account.readerCard.homeBranch,
+        borrowLimit:
+          updates.borrowLimit !== undefined
+            ? Number(updates.borrowLimit)
+            : record.account.readerCard.borrowLimit,
+      },
+    };
+
+    db[key] = { ...record, account: updatedAccount };
+    saveDatabase(db);
+    return updatedAccount;
+  },
+
+  async adminDeleteUser(actorEmail, targetEmail) {
+    await delay(160);
+    const actor = this.requireSystemAdmin(actorEmail);
+    const key = targetEmail.trim().toLowerCase();
+    if (key === actor.email.toLowerCase()) {
+      throw new Error('You cannot delete your own active administrator account.');
+    }
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('User account not found.');
+    if ((record.account?.role || record.account?.userType) === 'system_admin') {
+      throw new Error('System Administrator accounts cannot be deleted here.');
+    }
+    delete db[key];
+    saveDatabase(db);
+    return true;
+  },
+
+  async adminGetAllBookingsAndOrders(actorEmail) {
+    await delay(140);
+    this.requireSystemAdmin(actorEmail);
+    const db = loadDatabase();
+    const bookings = [];
+    const orders = [];
+    Object.values(db).forEach((record) => {
+      const ownerName = record.account.name;
+      const ownerEmail = record.account.email;
+      (record.bookings || []).forEach((bk) => {
+        bookings.push({ ...bk, ownerName, ownerEmail });
+      });
+      (record.orders || []).forEach((ord) => {
+        orders.push({ ...ord, ownerName, ownerEmail });
+      });
+    });
+    return { bookings, orders };
+  },
+
+  async adminUpdateBookingStatus(actorEmail, ownerEmail, bookingId, status) {
+    await delay(140);
+    this.requireSystemAdmin(actorEmail);
+    const key = ownerEmail.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Booking owner account not found.');
+    const nextBookings = (record.bookings || []).map((bk) =>
+      bk.id === bookingId ? { ...bk, status } : bk
+    );
+    db[key] = { ...record, bookings: nextBookings };
+    saveDatabase(db);
+    return nextBookings.find((bk) => bk.id === bookingId);
+  },
+
+  async adminUpdateOrderStatus(actorEmail, ownerEmail, orderId, status) {
+    await delay(140);
+    this.requireSystemAdmin(actorEmail);
+    const key = ownerEmail.trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Order owner account not found.');
+    const nextOrders = (record.orders || []).map((ord) =>
+      ord.id === orderId ? { ...ord, status } : ord
+    );
+    db[key] = { ...record, orders: nextOrders };
+    saveDatabase(db);
+    return nextOrders.find((ord) => ord.id === orderId);
   },
 };
