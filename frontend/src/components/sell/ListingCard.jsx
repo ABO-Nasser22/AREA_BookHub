@@ -70,12 +70,12 @@ export default function ListingCard({
         </div>
       </div>
 
-      <div className={styles.actionsRow}>
+      <div className={styles.actionsBar}>
         <button
           type="button"
           disabled={pendingRemoval}
           onClick={() => onEdit?.(listing.Listing_ID)}
-          className={styles.secondaryBtn}
+          className={styles.actionBtn}
         >
           <Edit3 size={14} aria-hidden="true" />
           <span>Edit</span>
@@ -85,7 +85,7 @@ export default function ListingCard({
           type="button"
           disabled={pendingRemoval || Number(listing.Quantity) === 0}
           onClick={() => onToggleStatus?.(listing)}
-          className={styles.secondaryBtn}
+          className={styles.actionBtn}
         >
           {listing.Status === 'Available' ? (
             <>
@@ -104,7 +104,7 @@ export default function ListingCard({
           type="button"
           disabled={pendingRemoval}
           onClick={() => onRemove?.(listing)}
-          className={styles.dangerBtn}
+          className={styles.cancelBtn}
         >
           <Trash2 size={14} aria-hidden="true" />
           <span>{pendingRemoval ? 'Removing…' : 'Remove'}</span>

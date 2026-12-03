@@ -112,7 +112,7 @@ function AppRoutes() {
         <HobbyOverviewPage />
       </Suspense>
     );
-  } else if (pathname === '/hobby-hub/tables') {
+  } else if (pathname === '/hobby-hub/tables' || pathname === '/hobby-hub/rooms') {
     content = (
       <Suspense fallback={<HobbyRouteFallback />}>
         <TablesSuppliesPage />
@@ -153,7 +153,7 @@ function AppRoutes() {
         <AccountBookingsPage />
       </ProtectedAccountRoute>
     );
-  } else if (pathname === '/account/tables') {
+  } else if (pathname === '/account/tables' || pathname === '/account/rooms') {
     content = (
       <ProtectedAccountRoute>
         <AccountTablesPage />

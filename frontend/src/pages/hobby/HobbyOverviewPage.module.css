@@ -140,6 +140,69 @@
   filter: brightness(1.06);
 }
 
+.hubCard {
+  padding: 22px;
+  border-radius: 22px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  box-shadow: var(--area-shadow-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hubCardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hubCardTitle {
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-size: 1.28rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--area-text-primary);
+}
+
+.hubCardMeta {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--area-sage-dark);
+}
+
+.hubCardInfoLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--area-text-medium);
+}
+
+.hubCardCats {
+  margin-top: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--area-amber-dark);
+}
+
+.hubCardFooter {
+  padding-top: 12px;
+  border-top: 1px solid var(--area-border-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hubCardStats {
+  font-size: 0.86rem;
+  color: var(--area-text-primary);
+}
+
 /* Community Highlights */
 .highlightsGrid {
   display: grid;

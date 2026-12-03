@@ -4,7 +4,7 @@ import styles from './HobbySubnav.module.css';
 
 const HOBBY_TABS = [
   { to: '/hobby-hub', label: 'Overview & Hubs', icon: Sparkles, exact: true },
-  { to: '/hobby-hub/tables', label: 'Reserve Hobby Table', icon: LayoutGrid },
+  { to: '/hobby-hub/rooms', label: 'Reserve Hobby Room', icon: LayoutGrid },
 ];
 
 /**
@@ -16,7 +16,7 @@ export default function HobbySubnav() {
   const isActive = (tab) =>
     tab.exact
       ? pathname === '/hobby-hub' || pathname === '/hobby-hub/'
-      : pathname.startsWith(tab.to);
+      : pathname.startsWith('/hobby-hub/rooms') || pathname.startsWith('/hobby-hub/tables');
 
   return (
     <nav className={styles.navWrap} aria-label="Hobby Hub sections">

@@ -31,9 +31,9 @@ export default function HubHero({
         </p>
 
         <div className={styles.actions}>
-          <Link to="/hobby-hub/tables" className={styles.primaryBtn}>
+          <Link to="/hobby-hub/rooms" className={styles.primaryBtn}>
             <LayoutGrid size={16} aria-hidden="true" />
-            <span>Reserve a Hobby Table</span>
+            <span>Reserve a Hobby Room</span>
             <ArrowRight size={15} aria-hidden="true" />
           </Link>
           <Link to="/books" className={styles.secondaryBtn}>

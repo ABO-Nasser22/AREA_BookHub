@@ -10,8 +10,46 @@
   }
 }
 
+.headerTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
 .header {
   max-width: 680px;
+}
+
+.headerKicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--area-amber-dark);
+}
+
+.headerSellBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.headerSellBtn:hover {
+  background: var(--area-bg-beige);
+  border-color: var(--area-amber);
 }
 
 .title {
@@ -363,8 +401,9 @@
 .actionBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 16px;
   border: none;
   border-radius: 999px;
@@ -372,12 +411,19 @@
   color: var(--area-text-inverse);
   font-size: 0.8rem;
   font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.18s ease;
 }
 
-.actionBtn:hover {
+.actionBtn:hover:not(:disabled) {
   background: var(--area-amber-dark);
+}
+
+.actionBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .footerActions {
@@ -707,10 +753,55 @@
   color: var(--area-amber-dark);
 }
 
-.sourcesModal {
-  width: min(680px, 100%);
-  max-height: 85vh;
+.sourcesBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  background: rgba(20, 12, 7, 0.52);
+  backdrop-filter: blur(3px);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.sourcesSidebar {
+  width: min(490px, 100vw);
+  height: 100dvh;
   overflow-y: auto;
+  background: var(--area-bg-white);
+  border-left: 1px solid var(--area-border);
+  box-shadow: -14px 0 42px rgba(20, 12, 7, 0.24);
+  padding: 26px 22px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: slideInRight 0.2s ease-out;
+}
+
+@media (max-width: 639px) {
+  .sourcesBackdrop {
+    align-items: flex-end;
+    justify-content: stretch;
+  }
+
+  .sourcesSidebar {
+    width: 100%;
+    height: auto;
+    max-height: 86dvh;
+    border-left: none;
+    border-top: 1px solid var(--area-border);
+    border-radius: 24px 24px 0 0;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .sourcesControls {

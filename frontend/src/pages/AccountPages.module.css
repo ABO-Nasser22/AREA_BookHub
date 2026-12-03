@@ -211,12 +211,6 @@
   grid-template-columns: 1fr;
 }
 
-@media (min-width: 680px) {
-  .hobbySummaryGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 .hobbyStatCard {
   padding: 16px;
   border-radius: 18px;
@@ -237,6 +231,9 @@
 }
 
 .hobbyStatLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;

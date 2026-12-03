@@ -329,13 +329,13 @@ export default function Navbar() {
                     <span>My Bookings</span>
                   </Link>
                   <Link
-                    to="/account/tables"
+                    to="/account/rooms"
                     role="menuitem"
                     onClick={() => setMenuOpen(false)}
                     className={styles.dropdownItem}
                   >
                     <LayoutGrid size={15} aria-hidden="true" />
-                    <span>My Table Bookings</span>
+                    <span>My Room Bookings</span>
                   </Link>
                   <Link
                     to="/account/orders"

@@ -11,9 +11,9 @@ export default function TablesSuppliesPage() {
     <HobbyHubLayout>
       <div className={styles.stack}>
         <header className={styles.header}>
-          <h1 className={styles.title}>Reserve a Hobby Table &amp; Equipment</h1>
+          <h1 className={styles.title}>Reserve a Hobby Room &amp; Equipment</h1>
           <p className={styles.subtitle}>
-            Choose a Listed Booking across AREA Hobby Hubs, pick your date and
+            Choose a studio Room across AREA Hobby Hubs, pick your date and
             hours, specify places needed, and reserve Available Equipment by the hour.
           </p>
         </header>

@@ -278,7 +278,7 @@ export default function TableBookingForm() {
         <div className={styles.confirmIcon} aria-hidden="true">
           <CheckCircle2 size={32} />
         </div>
-        <h2 className={styles.confirmTitle}>Hobby Booking Confirmed</h2>
+        <h2 className={styles.confirmTitle}>Hobby Room Booking Confirmed</h2>
         <p className={styles.confirmRef}>
           Booking ID: <strong>{confirmedRecord.Booking_ID}</strong> · Listing{' '}
           <strong>{confirmedRecord.Listing_ID}</strong>
@@ -340,8 +340,8 @@ export default function TableBookingForm() {
             <CalendarPlus size={15} aria-hidden="true" />
             <span>Add to calendar</span>
           </button>
-          <Link to="/account/tables" className={styles.primaryBtn}>
-            View in My Table Bookings
+          <Link to="/account/rooms" className={styles.primaryBtn}>
+            View in My Room Bookings
           </Link>
           <button
             type="button"
@@ -352,7 +352,7 @@ export default function TableBookingForm() {
             }}
             className={styles.secondaryBtn}
           >
-            Reserve Another Table
+            Reserve Another Room
           </button>
         </div>
       </div>
@@ -366,7 +366,7 @@ export default function TableBookingForm() {
         <section className={styles.panel}>
           <h2 className={styles.stepHeading}>
             <Sparkles size={17} aria-hidden="true" />
-            <span>1. Choose Listed Booking &amp; Studio Room</span>
+            <span>1. Choose Studio Room &amp; Listed Booking</span>
           </h2>
 
           <div className={styles.filterPills} role="group" aria-label="Filter by Hobby Category">
@@ -631,7 +631,7 @@ export default function TableBookingForm() {
       {/* Summary sidebar */}
       <aside className={styles.summaryCol} aria-label="Booking summary">
         <div className={styles.summaryCard}>
-          <h2 className={styles.summaryTitle}>Hobby Booking Summary</h2>
+          <h2 className={styles.summaryTitle}>Hobby Room Booking Summary</h2>
           <div className={styles.summaryList}>
             <div className={styles.summaryRow}>
               <span>Listed Booking</span>

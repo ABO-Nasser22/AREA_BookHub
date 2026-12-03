@@ -97,7 +97,7 @@ export default function BookingCard({
               {booking.locationName}
               {booking.spotName ? ` · ${booking.spotName}` : ''}
             </h3>
-            <StatusBadge status={cancelling ? 'cancelling...' : 'Normal_Booking'} />
+            <StatusBadge status={cancelling ? 'cancelling...' : 'Confirmed'} />
           </div>
 
           <div className={styles.metaRow}>

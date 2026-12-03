@@ -15,7 +15,7 @@ export const ACCOUNT_NAV_ITEMS = [
   { to: '/account', label: 'Overview', icon: LayoutDashboard, exact: true },
   { to: '/account/card', label: "Reader's Card", icon: CreditCard },
   { to: '/account/bookings', label: 'Bookings', icon: CalendarCheck },
-  { to: '/account/tables', label: 'My Table Bookings', icon: LayoutGrid },
+  { to: '/account/rooms', label: 'My Room Bookings', icon: LayoutGrid },
   { to: '/account/orders', label: 'Orders & Lendings', icon: BookOpen },
   { to: '/account/sales', label: 'My Listings', icon: Tag },
   { to: '/account/settings', label: 'Settings', icon: Settings },
@@ -71,7 +71,7 @@ export default function AccountSidebar({
           const count =
             item.to === '/account/bookings'
               ? activeBookingCount
-              : item.to === '/account/tables'
+              : item.to === '/account/rooms'
                 ? tableCount
                 : item.to === '/account/orders' && overdueCount > 0
                   ? overdueCount

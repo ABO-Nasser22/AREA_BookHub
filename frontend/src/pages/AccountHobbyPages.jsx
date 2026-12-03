@@ -37,7 +37,7 @@ export function AccountTablesPage() {
   const handleCancelWithUndo = (tb) => {
     scheduleUndoableAction({
       key: `hobby-booking:${tb.Booking_ID}`,
-      label: `Booking "${tb.Listing_Type}" cancelled`,
+      label: `Room booking "${tb.Room_Name}" cancelled`,
       commit: async () => {
         await cancelTableBooking(tb.Booking_ID);
       },
@@ -46,12 +46,12 @@ export function AccountTablesPage() {
 
   return (
     <AccountLayout
-      title="My Table Bookings"
-      subtitle="Craft tables and hobby rooms reserved across AREA Hobby Hubs."
+      title="My Room Bookings"
+      subtitle="Craft studios and hobby rooms reserved across AREA Hobby Hubs."
       headerAction={
-        <Link to="/hobby-hub/tables" className={styles.primaryBtn}>
+        <Link to="/hobby-hub/rooms" className={styles.primaryBtn}>
           <Plus size={15} aria-hidden="true" />
-          <span>Reserve a Table</span>
+          <span>Reserve a Room</span>
         </Link>
       }
     >
@@ -65,10 +65,10 @@ export function AccountTablesPage() {
         ) : tableBookings.length === 0 ? (
           <EmptyState
             icon={LayoutGrid}
-            title="No hobby table bookings yet"
-            description="Reserve an easel bench, craft table, or community maker room by the hour."
-            actionLabel="Reserve a Hobby Table"
-            actionTo="/hobby-hub/tables"
+            title="No hobby room bookings yet"
+            description="Reserve an easel studio, craft room, or community maker hall by the hour."
+            actionLabel="Reserve a Hobby Room"
+            actionTo="/hobby-hub/rooms"
           />
         ) : (
           <div className={styles.listStack}>
@@ -82,7 +82,7 @@ export function AccountTablesPage() {
                   <div className={styles.itemMain}>
                     <div className={styles.badges}>
                       <span className={styles.catPill}>
-                        {cancelling ? 'cancelling...' : 'Hobby_Booking'}
+                        {cancelling ? 'cancelling...' : 'Confirmed'}
                       </span>
                       <span className={styles.refPill}>{tb.Booking_ID}</span>
                       <span className={styles.refPill}>Listing {tb.Listing_ID}</span>

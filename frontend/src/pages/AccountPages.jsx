@@ -424,15 +424,15 @@ export function AccountOverviewPage() {
         </div>
         <div className={styles.wishlistCol}>
           <div className={styles.hobbySummaryGrid}>
-            <Link to="/account/tables" className={styles.hobbyStatCard}>
+            <Link to="/account/rooms" className={styles.hobbyStatCard}>
               <span className={styles.hobbyStatLabel}>
-                <LayoutGrid size={14} aria-hidden="true" /> Hobby Tables
+                <LayoutGrid size={14} aria-hidden="true" /> Hobby Rooms
               </span>
               <strong className={styles.hobbyStatValue}>
-                {tableBookings.length} Hobby_Booking(s)
+                {tableBookings.length} reserved
               </strong>
               <span className={styles.hobbyStatHint}>
-                {tableBookings[0]?.Listing_Type || 'Reserve rooms & equipment'}
+                {tableBookings[0]?.Room_Name || 'Reserve rooms & equipment'}
               </span>
             </Link>
 
@@ -441,7 +441,7 @@ export function AccountOverviewPage() {
                 <Tag size={14} aria-hidden="true" /> My Listed Books
               </span>
               <strong className={styles.hobbyStatValue}>
-                {sellerSummary?.activeListings || 0} active
+                {sellerSummary?.activeListings || 0} active listing{sellerSummary?.activeListings === 1 ? '' : 's'}
               </strong>
               <span className={styles.hobbyStatHint}>
                 {sellerSummary?.totalCopiesListed || 0} total copies offered
@@ -460,7 +460,7 @@ export function AccountOverviewPage() {
               <span>Reading Space Bookings</span>
             </h2>
             <p className={styles.sectionSub}>
-              Active quiet table reservations (Normal_Booking).
+              Active quiet table reservations.
             </p>
           </div>
           <div className={styles.sectionActions}>

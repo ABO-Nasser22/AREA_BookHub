@@ -3,11 +3,13 @@ import {
   ArrowRight,
   BadgeDollarSign,
   BookCheck,
+  Check,
   CheckCircle2,
   ChevronDown,
   Leaf,
   Library,
   Repeat,
+  X,
   XCircle,
 } from 'lucide-react';
 import { Link } from '../../context/RouterContext';
@@ -81,7 +83,7 @@ const NOT_ACCEPTED_ITEMS = [
 const FAQS = [
   {
     q: 'How are my listings displayed to buyers and borrowers?',
-    a: 'Every active Listed_Book appears under "Where to get it" on the Books page grouped by Provider, labeled "Private seller", showing Quantity, Status, Price, and Rent_Price_Per_Week.',
+    a: 'Every active Listed_Book appears under "Where to get it" in Borrow & Reserve grouped by Provider, labeled "Private seller", showing Quantity, Status, Price, and Rent_Price_Per_Week.',
   },
   {
     q: 'Where do I describe my book’s condition?',
@@ -158,26 +160,32 @@ export default function HowItWorks() {
       </section>
 
       <section className={styles.guidelinesGrid} aria-label="Listing guidelines">
-        <div className={styles.guideBox}>
+        <div className={`${styles.guideCard} ${styles.guideAccept}`}>
           <h3 className={styles.guideHeading}>
             <CheckCircle2 size={18} aria-hidden="true" />
             <span>What fits our catalog</span>
           </h3>
           <ul className={styles.guideList}>
             {ACCEPTED_ITEMS.map((item) => (
-              <li key={item}>{item}</li>
+              <li key={item}>
+                <Check size={15} aria-hidden="true" />
+                <span>{item}</span>
+              </li>
             ))}
           </ul>
         </div>
 
-        <div className={styles.guideBox}>
-          <h3 className={`${styles.guideHeading} ${styles.guideHeadingWarn}`}>
+        <div className={`${styles.guideCard} ${styles.guideReject}`}>
+          <h3 className={styles.guideHeading}>
             <XCircle size={18} aria-hidden="true" />
             <span>Not accepted</span>
           </h3>
           <ul className={styles.guideList}>
             {NOT_ACCEPTED_ITEMS.map((item) => (
-              <li key={item}>{item}</li>
+              <li key={item}>
+                <X size={15} aria-hidden="true" />
+                <span>{item}</span>
+              </li>
             ))}
           </ul>
         </div>
@@ -205,11 +213,11 @@ export default function HowItWorks() {
                   <span>{item.q}</span>
                   <ChevronDown
                     size={16}
-                    className={`${styles.chevron} ${expanded ? styles.chevronOpen : ''}`}
+                    className={`${styles.faqChevron} ${expanded ? styles.faqChevronOpen : ''}`}
                     aria-hidden="true"
                   />
                 </button>
-                {expanded && <p className={styles.faqAnswer}>{item.a}</p>}
+                {expanded && <div className={styles.faqPanel}>{item.a}</div>}
               </div>
             );
           })}
@@ -217,9 +225,9 @@ export default function HowItWorks() {
       </section>
 
       <section className={styles.ctaBanner}>
-        <div>
+        <div className={styles.ctaContent}>
           <h2 className={styles.ctaTitle}>Ready to list a book?</h2>
-          <p className={styles.ctaDesc}>
+          <p className={styles.ctaSub}>
             Publish a Listed_Book in minutes and manage it from your account.
           </p>
         </div>

@@ -116,7 +116,7 @@ function buildLibraryListingsForCatalog() {
         Price: basePrice,
         Status: 'Available',
         Quantity: 99,
-        Rent_Capability: Boolean(weekly || book.id === 'book-craft-q14'),
+        Rent_Capability: true,
         Rent_Price_Per_Week: weekly || 3,
       });
       return;
@@ -385,7 +385,7 @@ export function resolveProtectedSoftCopy({
     if (ord.Kind && ord.Kind !== 'Purchase') return false;
     return (ord.Items || []).some(
       (item) =>
-        (item.Listing_ID === listingId || (targetBookId && item.Book_ID === targetBookId)) &&
+        item.Listing_ID === listingId &&
         item.Digital_or_Physical !== 'Physical'
     );
   });
@@ -412,7 +412,7 @@ export function resolveProtectedSoftCopy({
   const matchingRentals = rentals.filter(
     (r) =>
       (!r.Client_Email || r.Client_Email.toLowerCase() === normalizedEmail) &&
-      (r.Listing_ID === listingId || (targetBookId && r.Book_ID === targetBookId))
+      r.Listing_ID === listingId
   );
 
   const activeRent = matchingRentals.find(

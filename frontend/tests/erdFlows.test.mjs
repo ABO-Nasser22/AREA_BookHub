@@ -75,15 +75,15 @@ test('Guarded Soft Copy reader enforces active Rent dates, fires 2-day & expiry 
   setMockedClock('2026-12-03T10:00:00Z');
   const dash = await accountService.getAccountDashboard('clara@area.library');
 
-  // Seeded digital rental LIB-DIG-1 ends in +2 days (2026-12-05)
+  // Seeded digital rental LIB-DIG-5 ends in +2 days (2026-12-05)
   const noticesSoon = computeRentalNotices(dash.rentals, getTodayIso());
-  const dueNotice = noticesSoon.find((n) => n.Listing_ID === 'LIB-DIG-1');
+  const dueNotice = noticesSoon.find((n) => n.Listing_ID === 'LIB-DIG-5');
   assert.ok(dueNotice);
   assert.equal(dueNotice.kind, 'due-soon');
 
   // Allowed while today <= End_Date
   const activeAccess = resolveProtectedSoftCopy({
-    listingId: 'LIB-DIG-1',
+    listingId: 'LIB-DIG-5',
     clientEmail: 'clara@area.library',
     orders: dash.orders,
     rentals: dash.rentals,
@@ -95,11 +95,11 @@ test('Guarded Soft Copy reader enforces active Rent dates, fires 2-day & expiry 
   // Advance mocked clock past End_Date (2026-12-06)
   setMockedClock('2026-12-06T10:00:00Z');
   const expiredNotices = computeRentalNotices(dash.rentals, getTodayIso());
-  const exp = expiredNotices.find((n) => n.Listing_ID === 'LIB-DIG-1');
+  const exp = expiredNotices.find((n) => n.Listing_ID === 'LIB-DIG-5');
   assert.equal(exp.kind, 'expired');
 
   const revokedAccess = resolveProtectedSoftCopy({
-    listingId: 'LIB-DIG-1',
+    listingId: 'LIB-DIG-5',
     clientEmail: 'clara@area.library',
     orders: dash.orders,
     rentals: dash.rentals,
@@ -108,6 +108,17 @@ test('Guarded Soft Copy reader enforces active Rent dates, fires 2-day & expiry 
   assert.equal(revokedAccess.allowed, false);
   assert.equal(revokedAccess.reason, 'expired');
   assert.equal(revokedAccess.url, null);
+
+  // Purchased digital listing LIB-DIG-3 remains unlocked regardless of clock
+  const purchasedAccess = resolveProtectedSoftCopy({
+    listingId: 'LIB-DIG-3',
+    clientEmail: 'clara@area.library',
+    orders: dash.orders,
+    rentals: dash.rentals,
+    todayIso: getTodayIso(),
+  });
+  assert.equal(purchasedAccess.allowed, true);
+  assert.equal(purchasedAccess.accessType, 'purchased');
 });
 
 test('Deferred-commit Undo restores before timer commit and flushes immediately on flushAll()', async () => {
@@ -189,8 +200,8 @@ test('Rent Renewal creates a NEW Rent row (composite key) + NEW Order + NEW Tran
   setMockedClock('2026-12-03T10:00:00Z');
   const dash = await accountService.getAccountDashboard('clara@area.library');
 
-  // 1) Renewal succeeds for active LIB-DIG-1
-  const digRent = dash.rentals.find((r) => r.Listing_ID === 'LIB-DIG-1');
+  // 1) Renewal succeeds for active LIB-DIG-5
+  const digRent = dash.rentals.find((r) => r.Listing_ID === 'LIB-DIG-5');
   const initialCount = dash.rentals.length;
   const res = await accountService.renewRent('clara@area.library', digRent.Rent_Key, {
     weeks: 1,
@@ -204,7 +215,7 @@ test('Rent Renewal creates a NEW Rent row (composite key) + NEW Order + NEW Tran
   // Verify old End_Date + 2 days stays unlocked seamlessly!
   setMockedClock('2026-12-07T10:00:00Z');
   const extendedAccess = resolveProtectedSoftCopy({
-    listingId: 'LIB-DIG-1',
+    listingId: 'LIB-DIG-5',
     clientEmail: 'clara@area.library',
     orders: res.orders,
     rentals: res.rentals,

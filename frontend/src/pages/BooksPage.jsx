@@ -44,7 +44,7 @@ export default function BooksPage() {
   const [query, setQuery] = useState(queryParam);
   const [category, setCategory] = useState('All');
 
-  // "Where to get it" physical sources modal state
+  // Right-side "Where to get it" Sidebar state (shown only in Borrow & Reserve mode)
   const [sourcesBook, setSourcesBook] = useState(null);
   const [sourcesSort, setSourcesSort] = useState('price');
 
@@ -55,6 +55,9 @@ export default function BooksPage() {
   useEffect(() => {
     if (tabParam === 'read' || tabParam === 'buy' || tabParam === 'borrow') {
       setMode(tabParam);
+      if (tabParam !== 'borrow') {
+        setSourcesBook(null);
+      }
     }
   }, [tabParam]);
 
@@ -62,8 +65,23 @@ export default function BooksPage() {
     if (queryParam) setQuery(queryParam);
   }, [queryParam]);
 
+  useEffect(() => {
+    if (!sourcesBook && !borrowTarget) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (borrowTarget) setBorrowTarget(null);
+        else setSourcesBook(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sourcesBook, borrowTarget]);
+
   const handleModeChange = (nextMode) => {
     setMode(nextMode);
+    if (nextMode !== 'borrow') {
+      setSourcesBook(null);
+    }
     navigate(`/books?tab=${nextMode}`, { replace: true, scrollToTop: false });
   };
 
@@ -72,11 +90,10 @@ export default function BooksPage() {
   const filteredBooks = useMemo(() => {
     return catalogBooks.filter((book) => {
       const sources = getSourcesForBook(book.Book_ID, { sortBy: 'price' });
-      const hasBuy = sources.some((s) => s.availableForBuy);
       const hasRent = sources.some((s) => s.Rent_Capability);
 
       if (mode === 'read' && book.Digital_or_Physical === 'Physical') return false;
-      if (mode === 'buy' && sources.length === 0 && !hasBuy) return false;
+      if (mode === 'buy' && sources.length === 0) return false;
       if (mode === 'borrow' && !hasRent) return false;
 
       if (category !== 'All' && book.Category_Name !== category) return false;
@@ -135,7 +152,7 @@ export default function BooksPage() {
       author: book.Author,
       Digital_or_Physical: source.Digital_or_Physical || book.Digital_or_Physical,
       Provider_Name: source.Provider_Name,
-      format: book.Digital_or_Physical === 'Digital' ? 'Soft Copy Rental' : 'Physical / Shared',
+      format: book.Digital_or_Physical === 'Digital' ? 'Soft Copy Rental' : 'Shared / Library Rental',
       weeklyPrice: source.Rent_Price_Per_Week,
       weeks: borrowWeeks,
       startDate: startIso,
@@ -149,23 +166,23 @@ export default function BooksPage() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <p className={styles.eyebrow}>AREA · Catalog</p>
+      <div className={styles.headerTop}>
+        <header className={styles.header}>
+          <p className={styles.headerKicker}>AREA · Catalog</p>
           <h1 className={styles.title}>Browse the Bookshelf</h1>
           <p className={styles.subtitle}>
-            Inspect physical library sources &amp; private sellers under &ldquo;Where to get it&rdquo;,
-            or unlock digital soft copies cleanly behind your account.
+            Read soft copies online, buy physical editions directly, or inspect available
+            pickup &amp; lending sources under Borrow &amp; Reserve.
           </p>
-        </div>
+        </header>
 
         <Link to="/sell/new" className={styles.headerSellBtn}>
           <Tag size={15} aria-hidden="true" />
-          <span>List a Book (Private seller)</span>
+          <span>List a Book</span>
         </Link>
-      </header>
+      </div>
 
-      <div className={styles.controlsBar}>
+      <div className={styles.controlsRow}>
         <div className={styles.modeTabs} role="tablist" aria-label="Book modes">
           {MODE_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -241,7 +258,6 @@ export default function BooksPage() {
             const firstRentable = sources.find((s) => s.availableForRent);
             const isDigitalOnly = book.Digital_or_Physical === 'Digital';
 
-            // Check if signed-in client already has unlocked soft copy access
             const digitalCheck =
               book.Digital_or_Physical !== 'Physical' && firstAvailable
                 ? resolveProtectedSoftCopy({
@@ -264,15 +280,25 @@ export default function BooksPage() {
                     }}
                   >
                     <div className={styles.coverSpine} aria-hidden="true" />
-                    <span className={styles.coverTitle}>{book.Title}</span>
-                    <span className={styles.coverAuthor}>{book.Author}</span>
+                    <div className={styles.coverContent}>
+                      <span className={styles.coverTag}>{book.Category_Name}</span>
+                      <p className={styles.coverTitle}>{book.Title}</p>
+                      <p className={styles.coverAuthor}>{book.Author}</p>
+                    </div>
                   </div>
 
-                  <div className={styles.metaLine}>
-                    <span className={styles.categoryTag}>{book.Category_Name}</span>
-                    <span className={styles.formatPill}>
-                      {book.Digital_or_Physical}
+                  <div className={styles.badges}>
+                    <span className={styles.catBadge}>{book.Category_Name}</span>
+                    <span className={styles.conditionBadge}>
+                      {book.Digital_or_Physical === 'Digital' ? 'Soft Copy' : book.Digital_or_Physical}
                     </span>
+                    <Link
+                      to={`/sell/new?bookId=${encodeURIComponent(book.Book_ID)}&title=${encodeURIComponent(book.Title)}&author=${encodeURIComponent(book.Author)}&category=${encodeURIComponent(book.Category_Name)}`}
+                      className={styles.sellShortcut}
+                    >
+                      <Tag size={11} aria-hidden="true" />
+                      <span>Sell copy</span>
+                    </Link>
                   </div>
 
                   <h2 className={styles.bookTitle}>{book.Title}</h2>
@@ -283,19 +309,22 @@ export default function BooksPage() {
                 <div className={styles.cardFooter}>
                   <div>
                     <span className={styles.price}>
-                      {firstAvailable
-                        ? `From $${Number(firstAvailable.Price).toFixed(2)}`
-                        : 'No stock'}
+                      {mode === 'borrow' && firstRentable
+                        ? `$${Number(firstRentable.Rent_Price_Per_Week).toFixed(2)}/wk`
+                        : firstAvailable
+                          ? `$${Number(firstAvailable.Price).toFixed(2)}`
+                          : 'Unavailable'}
                     </span>
-                    {!isDigitalOnly && (
+                    {mode === 'borrow' && !isDigitalOnly && (
                       <p className={styles.sourceCount}>
-                        {sources.length} provider source{sources.length === 1 ? '' : 's'}
+                        {sources.length} source{sources.length === 1 ? '' : 's'}
                       </p>
                     )}
                   </div>
 
                   <div className={styles.footerActions}>
-                    {firstAvailable?.availableForBuy && (
+                    {/* Icon quick Add-to-cart button when buyable */}
+                    {firstAvailable?.availableForBuy && mode !== 'borrow' && (
                       <button
                         type="button"
                         onClick={() => handleBuySource(firstAvailable, book)}
@@ -307,7 +336,8 @@ export default function BooksPage() {
                       </button>
                     )}
 
-                    {isDigitalOnly ? (
+                    {/* Primary action strictly scoped by current mode */}
+                    {mode === 'read' ? (
                       digitalCheck.allowed ? (
                         <Link
                           to={`/read/${encodeURIComponent(firstAvailable.Listing_ID)}`}
@@ -316,15 +346,6 @@ export default function BooksPage() {
                           <BookOpen size={14} aria-hidden="true" />
                           <span>Open Soft Copy</span>
                         </Link>
-                      ) : mode === 'borrow' && firstRentable ? (
-                        <button
-                          type="button"
-                          onClick={() => openBorrowModal(firstRentable, book)}
-                          className={styles.actionBtn}
-                        >
-                          <BookMarked size={14} aria-hidden="true" />
-                          <span>Rent Soft Copy (${firstRentable.Rent_Price_Per_Week}/wk)</span>
-                        </button>
                       ) : firstAvailable ? (
                         <button
                           type="button"
@@ -332,7 +353,32 @@ export default function BooksPage() {
                           className={styles.actionBtn}
                         >
                           <ShoppingBag size={14} aria-hidden="true" />
-                          <span>Add Soft Copy to Cart</span>
+                          <span>Add Soft Copy</span>
+                        </button>
+                      ) : null
+                    ) : mode === 'buy' ? (
+                      <button
+                        type="button"
+                        disabled={!firstAvailable?.availableForBuy}
+                        onClick={() =>
+                          firstAvailable && handleBuySource(firstAvailable, book)
+                        }
+                        className={styles.actionBtn}
+                      >
+                        <ShoppingBag size={14} aria-hidden="true" />
+                        <span>
+                          {firstAvailable?.availableForBuy ? 'Add to cart' : 'Out of Stock'}
+                        </span>
+                      </button>
+                    ) : isDigitalOnly ? (
+                      firstRentable ? (
+                        <button
+                          type="button"
+                          onClick={() => openBorrowModal(firstRentable, book)}
+                          className={styles.actionBtn}
+                        >
+                          <BookMarked size={14} aria-hidden="true" />
+                          <span>Rent Soft Copy</span>
                         </button>
                       ) : null
                     ) : (
@@ -356,33 +402,35 @@ export default function BooksPage() {
         </div>
       )}
 
-      {/* Physical / Dual Book "Where to get it" Sources Modal */}
-      {sourcesBook && (
+      {/* Borrow & Reserve Only: Right-Side Slide-Over Sidebar ("Where to get it") */}
+      {sourcesBook && mode === 'borrow' && (
         <div
-          className={styles.modalOverlay}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="sources-modal-title"
+          className={styles.sourcesBackdrop}
           onClick={(e) => {
             if (e.target === e.currentTarget) setSourcesBook(null);
           }}
         >
-          <div className={`${styles.modalCard} ${styles.sourcesModal}`}>
+          <aside
+            className={styles.sourcesSidebar}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sources-sidebar-title"
+          >
             <div className={styles.modalHeader}>
               <div>
-                <p className={styles.modalKicker}>Where to get it · Listed_Books by Provider</p>
-                <h2 id="sources-modal-title" className={styles.modalTitle}>
+                <p className={styles.modalEyebrow}>Where to get it · Borrow &amp; Reserve</p>
+                <h2 id="sources-sidebar-title" className={styles.modalTitle}>
                   {sourcesBook.Title}
                 </h2>
-                <p className={styles.modalMeta}>
+                <p className={styles.modalAuthor}>
                   {sourcesBook.Author} · {sourcesBook.Digital_or_Physical}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSourcesBook(null)}
-                aria-label="Close sources list"
-                className={styles.closeBtn}
+                aria-label="Close sources sidebar"
+                className={styles.modalCloseBtn}
               >
                 <X size={18} />
               </button>
@@ -421,7 +469,9 @@ export default function BooksPage() {
                           <span className={styles.sourceBadge}>{src.Status}</span>
                         </div>
                         <p className={styles.sourceDetail}>
-                          <MapPin size={13} aria-hidden="true" /> {src.Library_Location} ·{' '}
+                          <MapPin size={13} aria-hidden="true" /> {src.Library_Location}
+                        </p>
+                        <p className={styles.sourceDetail}>
                           <Phone size={13} aria-hidden="true" /> {src.Phone}
                         </p>
                         <p className={styles.sourceMetrics}>
@@ -440,40 +490,40 @@ export default function BooksPage() {
                       </div>
 
                       <div className={styles.sourceActions}>
-                        <button
-                          type="button"
-                          disabled={disabled}
-                          onClick={() => handleBuySource(src, sourcesBook)}
-                          className={styles.sourceBuyBtn}
-                        >
-                          <ShoppingBag size={14} aria-hidden="true" />
-                          <span>Add to cart</span>
-                        </button>
                         {src.Rent_Capability && (
                           <button
                             type="button"
                             disabled={!src.availableForRent}
                             onClick={() => openBorrowModal(src, sourcesBook)}
-                            className={styles.sourceRentBtn}
+                            className={styles.sourceBuyBtn}
                           >
                             <BookMarked size={14} aria-hidden="true" />
                             <span>Borrow</span>
                           </button>
                         )}
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => handleBuySource(src, sourcesBook)}
+                          className={styles.sourceRentBtn}
+                        >
+                          <ShoppingBag size={14} aria-hidden="true" />
+                          <span>Add to cart</span>
+                        </button>
                       </div>
                     </article>
                   );
                 })}
               </div>
             )}
-          </div>
+          </aside>
         </div>
       )}
 
       {/* Borrow & Reserve Weeks Modal */}
       {borrowTarget && (
         <div
-          className={styles.modalOverlay}
+          className={styles.modalBackdrop}
           role="dialog"
           aria-modal="true"
           aria-labelledby="borrow-modal-title"
@@ -481,10 +531,10 @@ export default function BooksPage() {
             if (e.target === e.currentTarget) setBorrowTarget(null);
           }}
         >
-          <div className={styles.modalCard}>
+          <div className={styles.borrowModal}>
             <div className={styles.modalHeader}>
               <div>
-                <p className={styles.modalKicker}>
+                <p className={styles.modalEyebrow}>
                   Rent · {borrowTarget.source.Provider_Name} ({borrowTarget.source.Listing_ID})
                 </p>
                 <h2 id="borrow-modal-title" className={styles.modalTitle}>
@@ -495,18 +545,21 @@ export default function BooksPage() {
                 type="button"
                 onClick={() => setBorrowTarget(null)}
                 aria-label="Close borrow dialog"
-                className={styles.closeBtn}
+                className={styles.modalCloseBtn}
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className={styles.borrowFields}>
-              <label className={styles.field}>
-                <span>Rental Duration (Weeks at ${borrowTarget.source.Rent_Price_Per_Week}/wk)</span>
+            <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.86rem', fontWeight: 600 }}>
+                <span>
+                  Rental Duration (Weeks at ${borrowTarget.source.Rent_Price_Per_Week}/wk)
+                </span>
                 <select
                   value={borrowWeeks}
                   onChange={(e) => setBorrowWeeks(Number(e.target.value))}
+                  className={styles.dateInput}
                 >
                   {[1, 2, 3, 4].map((w) => (
                     <option key={w} value={w}>
@@ -517,7 +570,7 @@ export default function BooksPage() {
                 </select>
               </label>
 
-              <p className={styles.modalMeta}>
+              <p className={styles.modalAuthor}>
                 Start_Date: <strong>{getTodayIso()}</strong> · End_Date:{' '}
                 <strong>{offsetIso(borrowWeeks * 7, getTodayIso())}</strong>
               </p>
