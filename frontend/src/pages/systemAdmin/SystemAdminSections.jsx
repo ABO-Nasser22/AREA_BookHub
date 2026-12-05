@@ -730,21 +730,262 @@ export function RolesPermissionsSection({ users, onReassignRole }) {
   );
 }
 
-export function DirectorySection({ mode, users, orgs, onToggleStatus }) {
+const ADMIN_ROLE_LABELS = {
+  library_admin: 'Library Administrator',
+  hub_admin: 'Hobby Space Administrator',
+};
+
+function resolveAdminVenueId(adminUser, orgs) {
+  if (adminUser.assignedLibraryId && orgs.some((o) => o.id === adminUser.assignedLibraryId)) {
+    return adminUser.assignedLibraryId;
+  }
+  const hubId = adminUser.assignedHubIds?.[0];
+  if (hubId && orgs.some((o) => o.id === hubId)) {
+    return hubId;
+  }
+  const branch = adminUser.readerCard?.homeBranch;
+  if (branch) {
+    const matched = orgs.find((o) => o.name === branch);
+    if (matched) return matched.id;
+  }
+  return '';
+}
+
+export function DirectorySection({
+  mode,
+  users,
+  orgs,
+  loading = false,
+  onToggleStatus,
+  onUpdateAssignment,
+}) {
+  const [inFlightByEmail, setInFlightByEmail] = useState({});
+  const [venueOverrides, setVenueOverrides] = useState({});
+  const [deactivateTarget, setDeactivateTarget] = useState(null);
+
+  if (mode === 'admins') {
+    const admins = users.filter((u) => {
+      const role = u.role || u.userType;
+      return role === 'library_admin' || role === 'hub_admin';
+    });
+
+    const handleVenueChange = async (adminUser, nextVenueId) => {
+      const previousVenueId =
+        venueOverrides[adminUser.email] ?? resolveAdminVenueId(adminUser, orgs);
+      const selectedOrg = orgs.find((o) => o.id === nextVenueId);
+
+      setVenueOverrides((prev) => ({ ...prev, [adminUser.email]: nextVenueId }));
+      setInFlightByEmail((prev) => ({ ...prev, [adminUser.email]: true }));
+
+      try {
+        const updates = selectedOrg
+          ? {
+              homeBranch: selectedOrg.name,
+              assignedLibraryId: selectedOrg.kind === 'Library' ? selectedOrg.id : '',
+              assignedHubIds: selectedOrg.kind === 'Hobby Hub' ? [selectedOrg.id] : [],
+            }
+          : {
+              homeBranch: 'Unassigned',
+              assignedLibraryId: '',
+              assignedHubIds: [],
+            };
+
+        const ok = await onUpdateAssignment?.(adminUser.email, updates);
+        if (ok === false) {
+          setVenueOverrides((prev) => ({
+            ...prev,
+            [adminUser.email]: previousVenueId,
+          }));
+        }
+      } finally {
+        setInFlightByEmail((prev) => ({ ...prev, [adminUser.email]: false }));
+      }
+    };
+
+    const handleStatusAction = async (adminUser) => {
+      const status = adminUser.readerCard?.status || 'Active';
+      if (status === 'Active') {
+        setDeactivateTarget(adminUser);
+        return;
+      }
+      setInFlightByEmail((prev) => ({ ...prev, [adminUser.email]: true }));
+      try {
+        await onToggleStatus?.(adminUser);
+      } finally {
+        setInFlightByEmail((prev) => ({ ...prev, [adminUser.email]: false }));
+      }
+    };
+
+    const confirmDeactivate = async () => {
+      if (!deactivateTarget) return;
+      const target = deactivateTarget;
+      setDeactivateTarget(null);
+      setInFlightByEmail((prev) => ({ ...prev, [target.email]: true }));
+      try {
+        await onToggleStatus?.(target);
+      } finally {
+        setInFlightByEmail((prev) => ({ ...prev, [target.email]: false }));
+      }
+    };
+
+    return (
+      <div className={styles.stackMd}>
+        <div className={styles.sectionHeader}>
+          <div>
+            <h1 className={`${styles.sectionTitle} ${styles.adminTitleBold}`}>
+              Administrators Management
+            </h1>
+            <p className={styles.sectionSub}>
+              Assign Library and Hobby Space Administrators to venues and manage their status.
+            </p>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className={styles.adminGrid2} aria-busy="true">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className={styles.adminSkeleton} />
+            ))}
+          </div>
+        ) : admins.length === 0 ? (
+          <div className={styles.card} style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
+            <p style={{ fontWeight: 600 }}>No administrators found.</p>
+            <p style={{ fontSize: '0.82rem', color: 'var(--adm-muted-fg)', marginTop: '0.25rem' }}>
+              Library and Hobby Space Administrators added via User Management will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className={styles.adminGrid2}>
+            {admins.map((u) => {
+              const role = u.role || u.userType;
+              const roleLabel = ADMIN_ROLE_LABELS[role] || role;
+              const status = u.readerCard?.status || 'Active';
+              const isRowBusy = Boolean(inFlightByEmail[u.email]);
+              const currentVenueId =
+                venueOverrides[u.email] ?? resolveAdminVenueId(u, orgs);
+
+              return (
+                <div key={u.email} className={styles.adminCard}>
+                  <div className={styles.adminCardTop}>
+                    <div style={{ minWidth: 0 }}>
+                      <p style={{ fontWeight: 700, fontSize: '0.94rem', color: 'var(--adm-fg)' }}>
+                        {u.name}
+                      </p>
+                      <p
+                        style={{
+                          marginTop: '0.15rem',
+                          fontSize: '0.78rem',
+                          color: 'var(--adm-muted-fg)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {u.email} · {roleLabel}
+                      </p>
+                    </div>
+                    <StatusBadge label={status} />
+                  </div>
+
+                  <div className={styles.adminRow2}>
+                    <select
+                      value={currentVenueId}
+                      disabled={isRowBusy}
+                      aria-label={`Assign venue for ${u.name}`}
+                      onChange={(e) => handleVenueChange(u, e.target.value)}
+                      className={styles.adminVenueSelect}
+                    >
+                      <option value="">Unassigned</option>
+                      {orgs.map((org) => (
+                        <option key={org.id} value={org.id}>
+                          {org.name} ({org.kind})
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      disabled={isRowBusy}
+                      onClick={() => handleStatusAction(u)}
+                      className={styles.adminStatusBtn}
+                    >
+                      {status === 'Active' ? (
+                        <>
+                          <UserX size={14} />
+                          <span>{isRowBusy ? 'Updating...' : 'Deactivate'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <UserCheck size={14} />
+                          <span>{isRowBusy ? 'Updating...' : 'Activate'}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {deactivateTarget && (
+          <div className={styles.modalOverlay} role="dialog" aria-modal="true">
+            <div className={styles.modalCard}>
+              <div className={styles.cardHead}>
+                <h3 className={styles.cardTitle}>Deactivate {deactivateTarget.name}?</h3>
+                <button
+                  type="button"
+                  onClick={() => setDeactivateTarget(null)}
+                  className={styles.outlineBtn}
+                  aria-label="Close confirmation"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <p style={{ marginTop: '0.75rem', fontSize: '0.84rem', color: 'var(--adm-muted-fg)' }}>
+                {deactivateTarget.name} ({deactivateTarget.email}) will be suspended and unable to
+                sign in until reactivated.
+              </p>
+              <div
+                style={{
+                  marginTop: '1.25rem',
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: '0.5rem',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setDeactivateTarget(null)}
+                  className={styles.outlineBtn}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDeactivate}
+                  className={styles.dangerOutlineBtn}
+                >
+                  Deactivate
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const list = users.filter((u) => {
     const role = u.role || u.userType;
-    return mode === 'admins' ? role !== 'client' : role === 'client';
+    return role === 'client';
   });
 
   return (
     <div className={styles.stackMd}>
       <SectionHeading
-        title={mode === 'admins' ? 'Administrators' : 'Clients'}
-        subtitle={
-          mode === 'admins'
-            ? 'Oversight of System, Library, and Hobby Space administrators.'
-            : 'Registered neighborhood readers, borrowing counts, and account status.'
-        }
+        title="Clients"
+        subtitle="Registered neighborhood readers, borrowing counts, and account status."
       />
 
       <div className={styles.grid2}>
@@ -774,19 +1015,15 @@ export function DirectorySection({ mode, users, orgs, onToggleStatus }) {
                 }}
               >
                 <span style={{ color: 'var(--adm-muted-fg)' }}>
-                  {mode === 'admins'
-                    ? `${u.readerCard?.homeBranch || orgs[0]?.name || 'Oakwood'}`
-                    : `${u.ordersCount} orders · ${u.bookingsCount} bookings`}
+                  {u.ordersCount} orders · {u.bookingsCount} bookings
                 </span>
-                {role !== 'system_admin' && (
-                  <button
-                    type="button"
-                    onClick={() => onToggleStatus(u)}
-                    className={styles.outlineBtn}
-                  >
-                    {status === 'Active' ? 'Suspend' : 'Activate'}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => onToggleStatus(u)}
+                  className={styles.outlineBtn}
+                >
+                  {status === 'Active' ? 'Suspend' : 'Activate'}
+                </button>
               </div>
             </div>
           );

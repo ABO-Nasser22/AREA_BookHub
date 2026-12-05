@@ -163,9 +163,11 @@ export default function SystemAdminPortal() {
         targetEmail
       );
       notify(`Updated assignment for ${targetEmail}`);
-      loadAll();
+      await loadAll();
+      return true;
     } catch (err) {
       notify(err.message || 'Could not update assignment.', 'error');
+      return false;
     }
   };
 
@@ -183,9 +185,11 @@ export default function SystemAdminPortal() {
         target.name
       );
       notify(`${target.name} is now ${nextStatus}.`);
-      loadAll();
+      await loadAll();
+      return true;
     } catch (err) {
       notify(err.message || 'Could not update status.', 'error');
+      return false;
     }
   };
 
@@ -375,6 +379,7 @@ export default function SystemAdminPortal() {
           users={data.users}
           orgs={data.oversight.orgs}
           onToggleStatus={handleToggleUserStatus}
+          onUpdateAssignment={handleUpdateAssignment}
         />
       )}
       {activeSection === 'clients' && (
