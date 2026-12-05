@@ -4,6 +4,7 @@ import {
   getDashboardPathForRole,
   normalizeRole,
   ROLE_LABELS,
+  ROLES,
 } from '../../config/roles';
 import { useAuth } from '../../context/AuthContext';
 import { Link, useRouter } from '../../context/RouterContext';
@@ -79,7 +80,11 @@ export default function RoleGuard({ allowedRole, children }) {
     return null;
   }
 
-  if (currentRole !== allowedRole) {
+  const isSystemAdminOversight =
+    currentRole === ROLES.SYSTEM_ADMIN &&
+    (allowedRole === ROLES.LIBRARY_ADMIN || allowedRole === ROLES.HUB_ADMIN);
+
+  if (currentRole !== allowedRole && !isSystemAdminOversight) {
     return <ForbiddenPage requiredRole={allowedRole} currentRole={currentRole} />;
   }
 

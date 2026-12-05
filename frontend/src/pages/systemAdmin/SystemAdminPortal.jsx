@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Tags,
+  User,
   UserCheck,
   UserCog,
   Users,
@@ -35,16 +36,27 @@ import {
 import {
   ComplaintsSection,
   ListingsSection,
-  NotificationsProfileSection,
+  NotificationsSection,
   OrdersSection,
   PoliciesConfigSection,
+  ProfileSection,
   ReportsActivitySection,
   ReservationsSection,
 } from './SystemAdminMoreSections';
 
+const ROLE_DISPLAY_LABELS = {
+  system_admin: 'System Admin',
+  library_admin: 'Library Admin',
+  hub_admin: 'Hub Admin',
+  client: 'Client',
+};
+
 function sectionFromPathname(pathname) {
   if (!pathname || pathname === '/admin' || pathname === '/admin/') return 'dashboard';
   const sub = pathname.replace(/^\/admin\//, '').split('/')[0];
+  if (sub === 'notifications-profile' || sub === 'notifications&profile') {
+    return 'notifications';
+  }
   return sub || 'dashboard';
 }
 
@@ -57,8 +69,15 @@ export default function SystemAdminPortal() {
   const [data, setData] = useState(null);
 
   useEffect(() => {
+    if (
+      pathname === '/admin/notifications-profile' ||
+      pathname === '/admin/notifications&profile'
+    ) {
+      navigate('/admin/notifications', { replace: true });
+      return;
+    }
     setActiveSection(sectionFromPathname(pathname));
-  }, [pathname]);
+  }, [pathname, navigate]);
 
   const handleSelectSection = useCallback(
     (sectionId) => {
@@ -125,7 +144,8 @@ export default function SystemAdminPortal() {
     },
     { id: 'reports', label: 'Reports & Activity', icon: BarChart3 },
     { id: 'policies', label: 'Policies & Config', icon: SlidersHorizontal },
-    { id: 'notifications', label: 'Notifications & Profile', icon: Bell },
+    { id: 'notifications', label: 'Notifications', icon: Bell },
+    { id: 'profile', label: 'Profile', icon: User },
   ];
 
   const handleCreateUser = async (form) => {
@@ -218,7 +238,7 @@ export default function SystemAdminPortal() {
       systemAdminService.logActivity(
         user.email,
         user.name,
-        `Reassigned role to ${nextRole}`,
+        `Reassigned role to ${ROLE_DISPLAY_LABELS[nextRole] || nextRole}`,
         targetEmail
       );
       notify(`Updated role for ${targetEmail}`);
@@ -350,7 +370,7 @@ export default function SystemAdminPortal() {
       searchPlaceholder="Search users, libraries, hubs..."
       notifications={data.oversight.notifications}
       onMarkAllRead={handleMarkAllRead}
-      onSelectProfile={() => handleSelectSection('notifications')}
+      onSelectProfile={() => handleSelectSection('profile')}
       onSelectSettings={() => handleSelectSection('policies')}
     >
       {activeSection === 'dashboard' && (
@@ -399,6 +419,7 @@ export default function SystemAdminPortal() {
       {activeSection === 'orgs' && (
         <OrgsOversightSection
           orgs={data.oversight.orgs}
+          users={data.users}
           onToggleOrg={handleToggleOrg}
         />
       )}
@@ -421,7 +442,9 @@ export default function SystemAdminPortal() {
           search={search}
         />
       )}
-      {activeSection === 'orders' && <OrdersSection orders={data.orders} />}
+      {activeSection === 'orders' && (
+        <OrdersSection orders={data.orders} users={data.users} />
+      )}
       {activeSection === 'reservations' && (
         <ReservationsSection
           bookings={data.bookings}
@@ -446,11 +469,16 @@ export default function SystemAdminPortal() {
         />
       )}
       {activeSection === 'notifications' && (
-        <NotificationsProfileSection
-          user={user}
+        <NotificationsSection
           notifications={data.oversight.notifications}
           onMarkAllRead={handleMarkAllRead}
+        />
+      )}
+      {activeSection === 'profile' && (
+        <ProfileSection
+          user={user}
           onSaveProfile={handleSaveProfile}
+          onNotify={notify}
         />
       )}
     </AdminLayout>

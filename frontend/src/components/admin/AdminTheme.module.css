@@ -1101,3 +1101,12 @@
   align-items: center;
   justify-content: center;
 }
+
+.mainContent[data-oversight-readonly='true'] form input,
+.mainContent[data-oversight-readonly='true'] form select,
+.mainContent[data-oversight-readonly='true'] form textarea,
+.mainContent[data-oversight-readonly='true'] form button[type='submit'],
+.mainContent[data-oversight-readonly='true'] .btnDanger {
+  pointer-events: none;
+  opacity: 0.5;
+}

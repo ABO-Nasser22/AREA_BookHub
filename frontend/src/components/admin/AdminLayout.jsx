@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react';
+import { ArrowLeft, Eye } from 'lucide-react';
+import { normalizeRole, ROLES } from '../../config/roles';
+import { useAuth } from '../../context/AuthContext';
+import { useRouter } from '../../context/RouterContext';
 import AdminHeader from './AdminHeader';
 import AdminSidebar from './AdminSidebar';
 import styles from './AdminTheme.module.css';
@@ -22,8 +26,14 @@ export default function AdminLayout({
   onMarkAllRead,
   onSelectProfile,
   onSelectSettings,
+  readOnlyOversight,
   children,
 }) {
+  const { user } = useAuth();
+  const { navigate } = useRouter();
+  const isReadOnlyOversight =
+    readOnlyOversight ??
+    (normalizeRole(user) === ROLES.SYSTEM_ADMIN && roleBadge !== 'System Admin');
   const [collapsed, setCollapsed] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 && window.innerWidth < 1024 : false
   );
@@ -69,7 +79,63 @@ export default function AdminLayout({
           onSelectProfile={onSelectProfile}
           onSelectSettings={onSelectSettings}
         />
-        <main className={styles.mainContent}>{children}</main>
+        {isReadOnlyOversight && (
+          <div
+            role="status"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              padding: '0.65rem 1.5rem',
+              backgroundColor: 'var(--amber-soft, #f6e7cb)',
+              color: 'var(--amber-soft-foreground, #6f420a)',
+              borderBottom: '1px solid var(--border)',
+              fontSize: '0.82rem',
+              fontWeight: 500,
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Eye size={15} />
+              <span>Read-only oversight view · You are viewing as System Admin</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/admin/orgs')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.35rem 0.85rem',
+                borderRadius: '9999px',
+                border: '1px solid currentColor',
+                background: 'transparent',
+                color: 'inherit',
+                fontSize: '0.76rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <ArrowLeft size={13} />
+              <span>Back to Oversight</span>
+            </button>
+          </div>
+        )}
+        <main
+          className={styles.mainContent}
+          data-oversight-readonly={isReadOnlyOversight ? 'true' : undefined}
+          onSubmitCapture={
+            isReadOnlyOversight
+              ? (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+              : undefined
+          }
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import {
   Building2,
   Check,
   DollarSign,
+  ExternalLink,
   Pencil,
   Plus,
   Trash2,
@@ -13,8 +14,16 @@ import {
   X,
 } from 'lucide-react';
 import { StatCard, StatusBadge } from '../../components/systemAdmin/DashboardShell';
+import { useRouter } from '../../context/RouterContext';
 import { systemAdminService } from '../../services/systemAdminService';
 import styles from './SystemAdmin.module.css';
+
+const ROLE_DISPLAY_LABELS = {
+  system_admin: 'System Admin',
+  library_admin: 'Library Admin',
+  hub_admin: 'Hub Admin',
+  client: 'Client',
+};
 
 export function SectionHeading({ title, subtitle, action }) {
   return (
@@ -406,7 +415,6 @@ export function UsersManagementSection({
             className={styles.select}
           >
             <option value="client">Client</option>
-            <option value="provider">Provider (Book Seller)</option>
             <option value="library_admin">Library Admin</option>
             <option value="hub_admin">Hub Admin</option>
           </select>
@@ -452,10 +460,8 @@ export function UsersManagementSection({
         >
           <option value="all">All Roles</option>
           <option value="client">Client</option>
-          <option value="provider">Provider</option>
           <option value="library_admin">Library Admin</option>
           <option value="hub_admin">Hub Admin</option>
-          <option value="system_admin">System Admin</option>
         </select>
 
         <select
@@ -502,7 +508,7 @@ export function UsersManagementSection({
                       <p style={{ color: 'var(--adm-muted-fg)' }}>{u.email}</p>
                     </button>
                   </td>
-                  <td>{role}</td>
+                  <td>{ROLE_DISPLAY_LABELS[role] || role}</td>
                   <td>{u.readerCard?.joinDate || '—'}</td>
                   <td>
                     <StatusBadge label={status} />
@@ -565,7 +571,7 @@ export function UsersManagementSection({
                 <strong>Email:</strong> {selectedUser.email}
               </p>
               <p>
-                <strong>Role:</strong> {selectedUser.role || selectedUser.userType}
+                <strong>Role:</strong> {ROLE_DISPLAY_LABELS[selectedUser.role || selectedUser.userType] || (selectedUser.role || selectedUser.userType)}
               </p>
               <p>
                 <strong>Reader Card:</strong> {selectedUser.readerCard?.memberId}
@@ -655,7 +661,7 @@ export function RolesPermissionsSection({ users, onReassignRole }) {
             <tr>
               <th>Module</th>
               {roleCols.map((r) => (
-                <th key={r}>{r}</th>
+                <th key={r}>{ROLE_DISPLAY_LABELS[r] || r}</th>
               ))}
             </tr>
           </thead>
@@ -711,10 +717,9 @@ export function RolesPermissionsSection({ users, onReassignRole }) {
               onChange={(e) => setNextRole(e.target.value)}
               className={styles.select}
             >
-              <option value="client">client</option>
-              <option value="provider">provider</option>
-              <option value="library_admin">library_admin</option>
-              <option value="hub_admin">hub_admin</option>
+              <option value="client">Client</option>
+              <option value="library_admin">Library Admin</option>
+              <option value="hub_admin">Hub Admin</option>
             </select>
             <button
               type="button"
@@ -998,7 +1003,7 @@ export function DirectorySection({
                 <div>
                   <p style={{ fontWeight: 600 }}>{u.name}</p>
                   <p style={{ fontSize: '0.75rem', color: 'var(--adm-muted-fg)' }}>
-                    {u.email} · {role}
+                    {u.email} · {ROLE_DISPLAY_LABELS[role] || role}
                   </p>
                 </div>
                 <StatusBadge label={status} />
@@ -1121,61 +1126,214 @@ export function VerificationCenterSection({ verifications, onDecision }) {
   );
 }
 
-export function OrgsOversightSection({ orgs, onToggleOrg }) {
+function findAssignedAdminForOrg(org, users) {
+  return (users || []).find((u) => {
+    const role = u.role || u.userType;
+    if (role !== 'library_admin' && role !== 'hub_admin') return false;
+    if (u.assignedLibraryId && u.assignedLibraryId === org.id) return true;
+    if (Array.isArray(u.assignedHubIds) && u.assignedHubIds.includes(org.id)) return true;
+    if (u.readerCard?.homeBranch && u.readerCard.homeBranch === org.name) return true;
+    return false;
+  });
+}
+
+export function OrgsOversightSection({ orgs, users = [], loading = false, onToggleOrg }) {
+  const { navigate } = useRouter();
+  const [inFlightByOrgId, setInFlightByOrgId] = useState({});
+  const [suspendTarget, setSuspendTarget] = useState(null);
+
+  const handleToggleStatus = async (org) => {
+    if (org.status === 'Active') {
+      setSuspendTarget(org);
+      return;
+    }
+    setInFlightByOrgId((prev) => ({ ...prev, [org.id]: true }));
+    try {
+      await onToggleOrg?.(org.id);
+    } finally {
+      setInFlightByOrgId((prev) => ({ ...prev, [org.id]: false }));
+    }
+  };
+
+  const confirmSuspend = async () => {
+    if (!suspendTarget) return;
+    const target = suspendTarget;
+    setSuspendTarget(null);
+    setInFlightByOrgId((prev) => ({ ...prev, [target.id]: true }));
+    try {
+      await onToggleOrg?.(target.id);
+    } finally {
+      setInFlightByOrgId((prev) => ({ ...prev, [target.id]: false }));
+    }
+  };
+
+  const handleViewAsAdmin = (org, assignedAdmin) => {
+    const baseRoute = org.kind === 'Library' ? '/library-admin' : '/hub-admin';
+    const params = new URLSearchParams({
+      venueId: org.id,
+      oversight: 'readonly',
+    });
+    if (assignedAdmin?.id) {
+      params.set('adminId', assignedAdmin.id);
+    }
+    navigate(`${baseRoute}?${params.toString()}`);
+  };
+
   return (
     <div className={styles.stackMd}>
-      <SectionHeading
-        title="Libraries & Hubs Oversight"
-        subtitle="Monitor registered venues and toggle operational status."
-      />
+      <div className={styles.sectionHeader}>
+        <div>
+          <h1 className={`${styles.sectionTitle} ${styles.adminTitleBold}`}>
+            Libraries &amp; Hubs Oversight
+          </h1>
+          <p className={styles.sectionSub}>
+            Monitor registered venues, toggle status, or open their role view in read-only oversight.
+          </p>
+        </div>
+      </div>
 
-      <div className={styles.grid2}>
-        {orgs.map((org) => (
-          <div key={org.id} className={styles.card}>
-            <div className={styles.cardHead}>
-              <div>
-                <p
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 500,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    color: 'var(--adm-muted-fg)',
-                  }}
-                >
-                  {org.kind}
-                </p>
-                <h3 className={styles.cardTitle}>{org.name}</h3>
-                <p style={{ fontSize: '0.75rem', color: 'var(--adm-muted-fg)' }}>
-                  {org.location} · Admin: {org.adminName}
-                </p>
+      {loading ? (
+        <div className={styles.adminGrid2} aria-busy="true">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div key={idx} className={styles.adminSkeleton} />
+          ))}
+        </div>
+      ) : orgs.length === 0 ? (
+        <div className={styles.card} style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
+          <p style={{ fontWeight: 600 }}>No registered venues found.</p>
+          <p style={{ fontSize: '0.82rem', color: 'var(--adm-muted-fg)', marginTop: '0.25rem' }}>
+            Registered Libraries and Hobby Hubs will appear here.
+          </p>
+        </div>
+      ) : (
+        <div className={styles.adminGrid2}>
+          {orgs.map((org) => {
+            const assignedAdmin = findAssignedAdminForOrg(org, users);
+            const adminDisplayName = assignedAdmin?.name || 'Unassigned';
+            const isBusy = Boolean(inFlightByOrgId[org.id]);
+            const statsText =
+              org.monthlyBookings !== undefined && org.itemsCount !== undefined
+                ? `${org.monthlyBookings} monthly bookings · ${org.itemsCount} items/rooms`
+                : `Capacity: ${org.capacity ?? '—'} seats`;
+
+            return (
+              <div key={org.id} className={styles.orgCard}>
+                <div className={styles.adminCardTop}>
+                  <div style={{ minWidth: 0 }}>
+                    <p
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.06em',
+                        color: 'var(--adm-muted-fg)',
+                      }}
+                    >
+                      {org.kind === 'Library' ? 'LIBRARY' : 'HOBBY HUB'}
+                    </p>
+                    <h3
+                      style={{
+                        marginTop: '0.2rem',
+                        fontFamily: 'var(--adm-font-serif)',
+                        fontSize: '1.12rem',
+                        fontWeight: 700,
+                        color: 'var(--adm-fg)',
+                      }}
+                    >
+                      {org.name}
+                    </h3>
+                    <p
+                      style={{
+                        marginTop: '0.2rem',
+                        fontSize: '0.78rem',
+                        color: 'var(--adm-muted-fg)',
+                      }}
+                    >
+                      {org.address || org.location} · Admin: {adminDisplayName}
+                    </p>
+                  </div>
+                  <StatusBadge label={org.status} />
+                </div>
+
+                <div className={styles.orgBottomRow}>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--adm-muted-fg)' }}>
+                    {statsText}
+                  </span>
+
+                  <div className={styles.orgBtnGroup}>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleViewAsAdmin(org, assignedAdmin)}
+                      className={styles.orgPillBtn}
+                    >
+                      <ExternalLink size={13} />
+                      <span>View as Admin</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleToggleStatus(org)}
+                      className={styles.orgPillBtn}
+                    >
+                      {isBusy
+                        ? 'Updating...'
+                        : org.status === 'Active'
+                        ? 'Suspend'
+                        : 'Reactivate'}
+                    </button>
+                  </div>
+                </div>
               </div>
-              <StatusBadge label={org.status} />
-            </div>
+            );
+          })}
+        </div>
+      )}
 
-            <div
-              style={{
-                marginTop: '1rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                fontSize: '0.75rem',
-              }}
-            >
-              <span style={{ color: 'var(--adm-muted-fg)' }}>
-                Capacity: {org.capacity} seats
-              </span>
+      {suspendTarget && (
+        <div className={styles.modalOverlay} role="dialog" aria-modal="true">
+          <div className={styles.modalCard}>
+            <div className={styles.cardHead}>
+              <h3 className={styles.cardTitle}>Suspend {suspendTarget.name}?</h3>
               <button
                 type="button"
-                onClick={() => onToggleOrg(org.id)}
+                onClick={() => setSuspendTarget(null)}
+                className={styles.outlineBtn}
+                aria-label="Close confirmation"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <p style={{ marginTop: '0.75rem', fontSize: '0.84rem', color: 'var(--adm-muted-fg)' }}>
+              {suspendTarget.name} will be marked as Suspended until reactivated.
+            </p>
+            <div
+              style={{
+                marginTop: '1.25rem',
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: '0.5rem',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setSuspendTarget(null)}
                 className={styles.outlineBtn}
               >
-                {org.status === 'Active' ? 'Suspend Venue' : 'Activate Venue'}
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmSuspend}
+                className={styles.dangerOutlineBtn}
+              >
+                Suspend
               </button>
             </div>
           </div>
-        ))}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

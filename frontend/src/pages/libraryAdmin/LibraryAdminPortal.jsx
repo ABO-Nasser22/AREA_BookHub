@@ -13,6 +13,7 @@ import {
 import AdminLayout from '../../components/admin/AdminLayout';
 import { EmptyState, Skeleton } from '../../components/admin/AdminPrimitives';
 import styles from '../../components/admin/AdminTheme.module.css';
+import { normalizeRole, ROLES } from '../../config/roles';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
@@ -41,7 +42,9 @@ function sectionFromPath(pathname) {
 export default function LibraryAdminPortal() {
   const { user } = useAuth();
   const { notify } = useArea();
-  const { pathname, navigate } = useRouter();
+  const { pathname, searchParams, navigate } = useRouter();
+  const venueIdParam = searchParams.get('venueId');
+  const isReadOnlyOversight = normalizeRole(user) === ROLES.SYSTEM_ADMIN;
 
   const [section, setSection] = useState(() => sectionFromPath(pathname));
   const [data, setData] = useState(null);
@@ -56,9 +59,12 @@ export default function LibraryAdminPortal() {
     (id) => {
       setSection(id);
       const next = id === 'overview' ? '/library-admin' : `/library-admin/${id}`;
-      if (pathname !== next) navigate(next, { scrollToTop: false });
+      const suffix = venueIdParam
+        ? `?venueId=${encodeURIComponent(venueIdParam)}&oversight=readonly`
+        : '';
+      if (pathname !== next) navigate(`${next}${suffix}`, { scrollToTop: false });
     },
-    [pathname, navigate]
+    [pathname, venueIdParam, navigate]
   );
 
   const loadData = useCallback(async () => {
@@ -66,7 +72,7 @@ export default function LibraryAdminPortal() {
     setError('');
     try {
       const res = await libraryAdminService.loadDashboard(
-        user?.assignedLibraryId || 'lib-oakwood'
+        venueIdParam || user?.assignedLibraryId || 'lib-oakwood'
       );
       setData(res);
     } catch (err) {
@@ -74,7 +80,13 @@ export default function LibraryAdminPortal() {
     } finally {
       setLoading(false);
     }
-  }, [user?.assignedLibraryId]);
+  }, [venueIdParam, user?.assignedLibraryId]);
+
+  const blockIfReadOnly = () => {
+    if (!isReadOnlyOversight) return false;
+    notify('Read-only oversight mode: changes are disabled.', 'error');
+    return true;
+  };
 
   useEffect(() => {
     loadData();
@@ -151,6 +163,7 @@ export default function LibraryAdminPortal() {
         <LibraryProfileSection
           library={data.library}
           onSave={async (updates) => {
+            if (blockIfReadOnly()) return;
             await libraryAdminService.updateLibraryProfile(data.library.Library_ID, updates);
             notify('Library profile updated');
             await loadData();
@@ -164,11 +177,13 @@ export default function LibraryAdminPortal() {
           categories={data.categories}
           listings={data.listings}
           onSaveBook={async (payload, existingId) => {
+            if (blockIfReadOnly()) return;
             await libraryAdminService.saveBook(payload, existingId);
             notify(existingId ? 'Book updated' : 'Book added to catalog');
             await loadData();
           }}
           onDeleteBook={async (bookId) => {
+            if (blockIfReadOnly()) return;
             await libraryAdminService.deleteBook(bookId);
             notify('Book removed from catalog');
             await loadData();
@@ -181,11 +196,13 @@ export default function LibraryAdminPortal() {
           listings={data.listings}
           books={data.books}
           onUpdateListing={async (id, updates) => {
+            if (blockIfReadOnly()) return;
             await libraryAdminService.updateListing(id, updates);
             notify(`Listing ${id} updated`);
             await loadData();
           }}
           onBulkAction={async (ids, action) => {
+            if (blockIfReadOnly()) return;
             await libraryAdminService.bulkUpdateListings(ids, action);
             notify(`Updated ${ids.length} listing(s)`);
             await loadData();
@@ -198,11 +215,13 @@ export default function LibraryAdminPortal() {
           categories={data.categories}
           books={data.books}
           onSaveCategory={async (payload, id) => {
+            if (blockIfReadOnly()) return;
             await libraryAdminService.saveCategory(payload, id);
             notify(id ? 'Category updated' : 'Category created');
             await loadData();
           }}
           onDeleteCategory={async (id) => {
+            if (blockIfReadOnly()) return;
             await libraryAdminService.deleteCategory(id);
             notify('Category deleted');
             await loadData();
@@ -215,6 +234,7 @@ export default function LibraryAdminPortal() {
           books={data.books}
           listings={data.listings}
           onUpdateAccess={async (bookId, payload) => {
+            if (blockIfReadOnly()) return;
             await libraryAdminService.updateDigitalAccess(bookId, payload);
             notify('Digital access settings saved');
             await loadData();
@@ -228,6 +248,7 @@ export default function LibraryAdminPortal() {
           listings={data.listings}
           books={data.books}
           onUpdateRentStatus={async (rentId, nextStatus) => {
+            if (blockIfReadOnly()) return;
             try {
               await libraryAdminService.updateRentStatus(rentId, nextStatus);
               notify(`Rental ${rentId} marked ${nextStatus}`);
@@ -237,6 +258,7 @@ export default function LibraryAdminPortal() {
             }
           }}
           onCreateRent={async (payload) => {
+            if (blockIfReadOnly()) return;
             await libraryAdminService.createRentRecord(payload);
             notify('Rental created');
             await loadData();
@@ -248,6 +270,7 @@ export default function LibraryAdminPortal() {
         <OrdersTransactionsSection
           orders={data.orders}
           onCancelOrder={async (orderId) => {
+            if (blockIfReadOnly()) return;
             await libraryAdminService.cancelOrder(orderId);
             notify(`Order ${orderId} cancelled`);
             await loadData();

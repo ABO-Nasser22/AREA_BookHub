@@ -31,7 +31,8 @@ export const ADMIN_ENV_EMAILS = {
 
 export const PUBLIC_SIGNUP_USER_TYPES = [
   { value: ROLES.CLIENT, label: 'Client' },
-  { value: ROLES.PROVIDER, label: 'Provider (Book Seller)' },
+  { value: ROLES.LIBRARY_ADMIN, label: 'Library Admin' },
+  { value: ROLES.HUB_ADMIN, label: 'Hub Admin' },
 ];
 
 export const ROLE_LABELS = {

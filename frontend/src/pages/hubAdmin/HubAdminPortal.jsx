@@ -12,6 +12,7 @@ import {
 import AdminLayout from '../../components/admin/AdminLayout';
 import { EmptyState, Skeleton } from '../../components/admin/AdminPrimitives';
 import styles from '../../components/admin/AdminTheme.module.css';
+import { normalizeRole, ROLES } from '../../config/roles';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
@@ -39,11 +40,13 @@ function sectionFromPath(pathname) {
 export default function HubAdminPortal() {
   const { user } = useAuth();
   const { notify } = useArea();
-  const { pathname, navigate } = useRouter();
+  const { pathname, searchParams, navigate } = useRouter();
+  const venueIdParam = searchParams.get('venueId');
+  const isReadOnlyOversight = normalizeRole(user) === ROLES.SYSTEM_ADMIN;
 
   const [section, setSection] = useState(() => sectionFromPath(pathname));
   const [selectedHubId, setSelectedHubId] = useState(
-    () => user?.assignedHubIds?.[0] || 'hub-willow'
+    () => venueIdParam || user?.assignedHubIds?.[0] || 'hub-willow'
   );
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -53,22 +56,34 @@ export default function HubAdminPortal() {
     setSection(sectionFromPath(pathname));
   }, [pathname]);
 
+  useEffect(() => {
+    if (venueIdParam) {
+      setSelectedHubId(venueIdParam);
+    }
+  }, [venueIdParam]);
+
   const handleSelectSection = useCallback(
     (id) => {
       setSection(id);
       const next = id === 'overview' ? '/hub-admin' : `/hub-admin/${id}`;
-      if (pathname !== next) navigate(next, { scrollToTop: false });
+      const suffix = venueIdParam
+        ? `?venueId=${encodeURIComponent(venueIdParam)}&oversight=readonly`
+        : '';
+      if (pathname !== next) navigate(`${next}${suffix}`, { scrollToTop: false });
     },
-    [pathname, navigate]
+    [pathname, venueIdParam, navigate]
   );
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
+      const assignedIds = venueIdParam
+        ? [venueIdParam]
+        : user?.assignedHubIds || ['hub-willow', 'hub-riverside'];
       const res = await hubAdminService.loadDashboard(
-        user?.assignedHubIds || ['hub-willow', 'hub-riverside'],
-        selectedHubId
+        assignedIds,
+        venueIdParam || selectedHubId
       );
       setData(res);
     } catch (err) {
@@ -76,11 +91,17 @@ export default function HubAdminPortal() {
     } finally {
       setLoading(false);
     }
-  }, [user?.assignedHubIds, selectedHubId]);
+  }, [venueIdParam, user?.assignedHubIds, selectedHubId]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const blockIfReadOnly = () => {
+    if (!isReadOnlyOversight) return false;
+    notify('Read-only oversight mode: changes are disabled.', 'error');
+    return true;
+  };
 
   if (loading && !data) {
     return (
@@ -192,6 +213,7 @@ export default function HubAdminPortal() {
         <HubProfileSection
           hub={data.hub}
           onSave={async (updates) => {
+            if (blockIfReadOnly()) return;
             await hubAdminService.updateHubProfile(data.hub.Hub_ID, updates);
             notify('Hub profile updated');
             await loadData();
@@ -204,16 +226,19 @@ export default function HubAdminPortal() {
           hub={data.hub}
           rooms={data.rooms}
           onSaveRoom={async (payload, roomId) => {
+            if (blockIfReadOnly()) return;
             await hubAdminService.saveRoom(data.hub.Hub_ID, payload, roomId);
             notify(roomId ? 'Room updated' : 'Room added');
             await loadData();
           }}
           onDeleteRoom={async (roomId) => {
+            if (blockIfReadOnly()) return;
             await hubAdminService.deleteRoom(roomId);
             notify('Room removed');
             await loadData();
           }}
           onSaveReadingSettings={async (rsUpdates) => {
+            if (blockIfReadOnly()) return;
             await hubAdminService.updateHubProfile(data.hub.Hub_ID, {
               ...data.hub,
               ...rsUpdates,
@@ -229,11 +254,13 @@ export default function HubAdminPortal() {
           hub={data.hub}
           categories={data.hobbyCategories}
           onToggleAttach={async (catId) => {
+            if (blockIfReadOnly()) return;
             await hubAdminService.toggleCategoryAttach(data.hub.Hub_ID, catId);
             notify('Hub category assignment updated');
             await loadData();
           }}
           onCreateCategory={async (payload) => {
+            if (blockIfReadOnly()) return;
             await hubAdminService.createHobbyCategory(data.hub.Hub_ID, payload);
             notify(`Created and attached "${payload.Name}"`);
             await loadData();
@@ -248,6 +275,7 @@ export default function HubAdminPortal() {
           availableEquipment={data.availableEquipment}
           bookings={data.bookings}
           onSaveEquipment={async (payload, availId) => {
+            if (blockIfReadOnly()) return;
             await hubAdminService.saveAvailableEquipment(data.hub.Hub_ID, payload, availId);
             notify('Equipment inventory updated');
             await loadData();
@@ -260,11 +288,13 @@ export default function HubAdminPortal() {
           rooms={data.rooms}
           listedBookings={data.listedBookings}
           onSaveSlot={async (payload, slotId) => {
+            if (blockIfReadOnly()) return;
             await hubAdminService.saveListedBooking(data.hub.Hub_ID, payload, slotId);
             notify(slotId ? 'Schedule slot updated' : 'Schedule slot created');
             await loadData();
           }}
           onBulkCreate={async (payload) => {
+            if (blockIfReadOnly()) return;
             const created = await hubAdminService.bulkCreateRecurringSlots(
               data.hub.Hub_ID,
               payload
@@ -273,6 +303,7 @@ export default function HubAdminPortal() {
             await loadData();
           }}
           onToggleSlot={async (slotId) => {
+            if (blockIfReadOnly()) return;
             await hubAdminService.toggleSlotStatus(slotId);
             notify('Slot availability toggled');
             await loadData();
@@ -284,6 +315,7 @@ export default function HubAdminPortal() {
         <HubReservationsSection
           bookings={data.bookings}
           onUpdateStatus={async (bookingId, status) => {
+            if (blockIfReadOnly()) return false;
             try {
               await hubAdminService.updateBookingStatus(bookingId, status);
               notify(`Booking ${bookingId} marked ${status}`);
